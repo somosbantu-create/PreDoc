@@ -23,7 +23,8 @@ export async function POST(req: Request) {
     const videoId = videoIdMatch ? videoIdMatch[1] : 'Unknown Video';
     const title = `YouTube Transcript: ${videoId}`;
 
-    const { data, error } = await supabase
+    // 1. Ingest into Documents
+    const { data: docData, error: docError } = await supabase
       .from('documents')
       .insert([
         {
@@ -31,15 +32,28 @@ export async function POST(req: Request) {
           content: textContent,
           type: 'youtube',
           source_url: url,
-          metadata: { videoId, original_transcript: transcript.slice(0, 10) } // Store first 10 for preview
+          metadata: { videoId, original_transcript: transcript.slice(0, 10) }
         }
       ])
       .select()
       .single();
 
-    if (error) throw error;
+    if (docError) throw docError;
 
-    return NextResponse.json({ success: true, document: data });
+    // 2. AutoLink: Create Graph Node automatically
+    const { error: nodeError } = await supabase
+      .from('graph_nodes')
+      .insert([
+        {
+          type: 'SOURCE',
+          content: `Video: ${title}`,
+          metadata: { document_id: docData.id, source_url: url }
+        }
+      ]);
+
+    if (nodeError) console.error('Failed to create AutoLink Graph Node:', nodeError);
+
+    return NextResponse.json({ success: true, document: docData });
   } catch (error: any) {
     console.error('YouTube Fetch Error:', error);
     return NextResponse.json({ error: error.message || 'Failed to fetch transcript' }, { status: 500 });

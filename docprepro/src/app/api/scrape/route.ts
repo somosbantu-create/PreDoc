@@ -22,18 +22,18 @@ export async function POST(req: Request) {
 
     const $ = cheerio.load(response.data);
 
-    // Basic cleaning
     $('script, style, nav, footer, header, aside').remove();
 
     const title = $('title').text() || 'Scraped Document';
     const content = $('body').text().replace(/\s+/g, ' ').trim();
 
-    const { data, error } = await supabase
+    // 1. Ingest into Documents
+    const { data: docData, error: docError } = await supabase
       .from('documents')
       .insert([
         {
           title: title,
-          content: content.substring(0, 50000), // Limit size for DB
+          content: content.substring(0, 50000),
           type: 'web',
           source_url: url,
           metadata: { scraped_at: new Date().toISOString() }
@@ -42,9 +42,22 @@ export async function POST(req: Request) {
       .select()
       .single();
 
-    if (error) throw error;
+    if (docError) throw docError;
 
-    return NextResponse.json({ success: true, document: data });
+    // 2. AutoLink: Create Graph Node automatically
+    const { error: nodeError } = await supabase
+      .from('graph_nodes')
+      .insert([
+        {
+          type: 'DOCUMENT',
+          content: `Web: ${title.substring(0, 50)}`,
+          metadata: { document_id: docData.id, source_url: url }
+        }
+      ]);
+
+    if (nodeError) console.error('Failed to create AutoLink Graph Node:', nodeError);
+
+    return NextResponse.json({ success: true, document: docData });
   } catch (error: any) {
     console.error('Scrape Error:', error);
     return NextResponse.json({ error: error.message || 'Failed to scrape URL' }, { status: 500 });
