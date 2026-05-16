@@ -16,6 +16,7 @@ export default function Sidebar() {
         <NavItem href="/pitch-deck" icon={<Presentation size={18} />} label="Pitch Deck" />
         <NavItem href="/budget" icon={<DollarSign size={18} />} label="Budget" />
         <NavItem href="/roadmap" icon={<FileText size={18} />} label="Roadmap" />
+        <NavItem href="/docs" icon={<FileText size={18} />} label="Docs & RAG" />
       </nav>
     </div>
   );
