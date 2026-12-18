@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  docmind:
+    build:
+      context: ./docprepro
+      dockerfile: Dockerfile
+      args:
+        # Provide these during build or define them in .env
+        - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+        - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+    restart: unless-stopped
+    networks:
+      - docprepro-network
+
+  # Placeholder for Hermes Telegram Bot / Agent system
+  hermes:
+    image: node:20-alpine
+    # Replace with hermes build context later
+    # build:
+    #   context: ./hermes
+    #   dockerfile: Dockerfile
+    command: >
+      sh -c "echo 'Hermes container started (placeholder). Replace with real agent code.' && sleep infinity"
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - DOCMIND_API_URL=http://docmind:3000/api/hermes
+    depends_on:
+      - docmind
+    restart: unless-stopped
+    networks:
+      - docprepro-network
+
+networks:
+  docprepro-network:
+    driver: bridge
