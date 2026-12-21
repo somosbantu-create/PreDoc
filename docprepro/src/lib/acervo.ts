@@ -79,14 +79,13 @@ export function infoArquivo(nome: string) {
   return EXT[path.extname(nome).toLowerCase()] ?? { tipo: 'arquivo' as TipoItem, mime: 'application/octet-stream' };
 }
 
-// Só dentro das pastas de mídia do projeto (nada de ../ nem da pasta de dados).
+// Qualquer arquivo dentro da pasta do projeto, menos a pasta de dados da ferramenta (nada de ../).
+// Vale para as pastas do estúdio, _RECEBIDO e episódios de série (EP01_NOME/2_VIDEOS/...).
 export function caminhoMidia(projeto: string, nome: string): string {
   const base = path.resolve(getProjectRoot(projeto));
   const alvo = path.resolve(base, nome);
   const dados = path.resolve(getProjectDir(projeto));
-  const permitido =
-    PASTAS_MIDIA.some((p) => alvo.startsWith(path.join(base, p) + path.sep)) &&
-    !(alvo === dados || alvo.startsWith(dados + path.sep));
+  const permitido = alvo.startsWith(base + path.sep) && !(alvo === dados || alvo.startsWith(dados + path.sep));
   if (!permitido) throw new Error('Arquivo fora das pastas de mídia do projeto');
   return alvo;
 }
@@ -113,14 +112,16 @@ async function listarMidias(projeto: string) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) {
         if (path.resolve(p) === dados) continue;
-        if (profundidade < 4) await varrer(p, profundidade + 1);
+        if (profundidade < 5) await varrer(p, profundidade + 1);
       } else {
         const st = await fs.stat(p).catch(() => null);
         if (st) saida.push({ nome: path.relative(base, p).split(path.sep).join('/'), tamanho: st.size });
       }
     }
   }
-  for (const pasta of PASTAS_MIDIA) await varrer(path.join(base, pasta), 1);
+  // Todas as pastas do projeto (as do estúdio, _RECEBIDO, episódios), menos a de dados.
+  const topo = await fs.readdir(base, { withFileTypes: true }).catch(() => []);
+  for (const e of topo) if (e.isDirectory() && !e.name.startsWith('.')) await varrer(path.join(base, e.name), 1);
   return saida;
 }
 

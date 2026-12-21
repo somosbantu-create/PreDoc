@@ -5,19 +5,19 @@ import { randomUUID } from 'crypto';
 
 // Cada documentário é um projeto do estúdio (decidido com o Vini em 21/12/2026):
 //
-//   H:\Meu Drive\estudio\PROJECTS\0021_DOC_NOME\
+//   H:\Meu Drive\estudio\PROJECTS\DOC-004_NOME\
 //     0_DOC\           briefing, contratos, 00_Index_Projeto.md
 //       docprepro\     dados da ferramenta: a única pasta marcada como disponível off-line
-//     1_IMAGENS\ 2_VIDEOS\ 3_AUDIOS\ 4_EDIT\ 5_FINAL\   só nuvem
+//     1_IMAGENS\ 2_VIDEOS\ 3_AUDIOS\ 4_EDIT\ 5_FINAL\ _RECEBIDO\   só nuvem (séries: EP01_NOME\ com as mesmas pastas)
 //
-// O Vini ainda vai reorganizar a pasta de projetos, então tudo aqui vem do .env,
+// Padrão de nome desde 21/12/2026: TIPO-NNN_NOME (DOC, MOT, AUT, SRV), numeração por tipo. Tudo aqui vem do .env,
 // com o padrão do estúdio quando a variável não existe.
 
 const lista = (v: string | undefined, padrao: string[]) =>
   v ? v.split(',').map((x) => x.trim()).filter(Boolean) : padrao;
 
 export const PASTA_DADOS = process.env.DOCPREPRO_PASTA_DADOS || '0_DOC/docprepro';
-export const PASTAS_MIDIA = lista(process.env.DOCPREPRO_PASTAS_MIDIA, ['0_DOC', '1_IMAGENS', '2_VIDEOS', '3_AUDIOS', '4_EDIT', '5_FINAL']);
+export const PASTAS_MIDIA = lista(process.env.DOCPREPRO_PASTAS_MIDIA, ['0_DOC', '1_IMAGENS', '2_VIDEOS', '3_AUDIOS', '4_EDIT', '5_FINAL', '_RECEBIDO']);
 export const CODIGO_PROJETO = process.env.DOCPREPRO_CODIGO || 'DOC';
 export const PASTA_INDICE = process.env.DOCPREPRO_PASTA_INDICE || '0_DOC';
 

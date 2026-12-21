@@ -26,28 +26,47 @@ function bloco(nome: string, conteudo: string) {
   return `<!-- docprepro:${nome} -->\n${conteudo.trim()}\n<!-- /docprepro:${nome} -->`;
 }
 
-// Troca cada bloco marcado; um bloco que não existe no arquivo é acrescentado no fim.
+// Troca cada bloco marcado. Um bloco que ainda não existe entra logo abaixo do título da seção
+// correspondente (útil quando o índice veio do modelo do estúdio) ou, sem título, no fim.
+const TITULOS: Record<string, RegExp> = {
+  briefing: /^##\s.*briefing.*$/im,
+  iteracoes: /^##\s.*pr[oó]ximas itera[cç][oõ]es.*$/im,
+};
 function trocarBlocos(corpo: string, blocos: Record<string, string>) {
   let saida = corpo;
   for (const [nome, conteudo] of Object.entries(blocos)) {
     const re = new RegExp(`<!-- docprepro:${nome} -->[\\s\\S]*?<!-- /docprepro:${nome} -->`);
-    saida = re.test(saida) ? saida.replace(re, () => bloco(nome, conteudo)) : `${saida.trimEnd()}\n\n${bloco(nome, conteudo)}\n`;
+    if (re.test(saida)) saida = saida.replace(re, () => bloco(nome, conteudo));
+    else if (TITULOS[nome]?.test(saida)) saida = saida.replace(TITULOS[nome], (t) => `${t}\n${bloco(nome, conteudo)}\n`);
+    else saida = `${saida.trimEnd()}\n\n${bloco(nome, conteudo)}\n`;
   }
   return saida;
 }
 
-async function escreverNota(arquivo: string, frontmatter: Record<string, unknown>, corpoNovo: string, blocos: Record<string, string>) {
+// YAML lê datas como Date; devolve AAAA-MM-DD para não virar "2027-05-01T00:00:00.000Z" no arquivo.
+function datasComoTexto(dados: Record<string, unknown>) {
+  return Object.fromEntries(Object.entries(dados).map(([k, v]) => [k, v instanceof Date ? v.toISOString().slice(0, 10) : v]));
+}
+
+// frontmatter: campos que a ferramenta mantém; seFaltar: só entram se a nota ainda não tiver (created, start_date).
+async function escreverNota(
+  arquivo: string,
+  frontmatter: Record<string, unknown>,
+  seFaltar: Record<string, unknown>,
+  corpoNovo: string,
+  blocos: Record<string, string>
+) {
   let dados: Record<string, unknown> = {};
   let corpo = corpoNovo;
   try {
     const atual = matter(await fs.readFile(arquivo, 'utf-8'));
-    dados = atual.data;
+    dados = datasComoTexto(atual.data);
     corpo = atual.content;
   } catch {
     // ainda não existe: usa o corpo novo
   }
   const final = trocarBlocos(corpo, blocos);
-  await gravarArquivo(arquivo, matter.stringify(final, JSON.parse(JSON.stringify({ ...dados, ...frontmatter }))));
+  await gravarArquivo(arquivo, matter.stringify(final, JSON.parse(JSON.stringify({ ...seFaltar, ...dados, ...frontmatter }))));
 }
 
 const STATUS: Record<string, string> = { pre: 'in_progress' };
@@ -78,40 +97,51 @@ export async function sincronizarEstudio(slug: string) {
   const info = await getProject(slug);
   if (!info) return;
   const [ficha, tarefas] = await Promise.all([lerFichaProjeto(slug), listarTarefas(slug)]);
-  const numero = slug.match(/^(\d{4})_/)?.[1] ?? slug;
+  const numero = slug.match(/^([A-Z]{3}-\d{3})_/)?.[1] ?? slug.match(/^(\d{4})_/)?.[1] ?? slug;
   const pasta = getProjectRoot(slug);
   const pastaDados = getProjectDir(slug);
   const blocos = {
     briefing: briefing(ficha),
     iteracoes: iteracoes(tarefas),
   };
-  const comum = {
+  const comum: Record<string, unknown> = {
     id: numero,
     title: info.title,
     type: 'project',
+    tipo_projeto: 'DOC',
     status: STATUS.pre,
     updated: hoje(),
-    due_date: ficha.prazoEntrega || null,
-    tags: ['documentario', 'docprepro'],
+    tags: ['projeto', 'documentario', 'docprepro'],
     trigger_agent: 'predoc',
+    pasta_drive: pasta,
   };
+  // Só escreve o que a ferramenta sabe: um prazo ou cliente já anotado no índice não é apagado.
+  if (ficha.prazoEntrega) comum.due_date = ficha.prazoEntrega;
+  if (info.cliente) comum.cliente = info.cliente;
 
   // 1. Nota index no Drive
   await escreverNota(
     path.join(pasta, PASTA_INDICE, '00_Index_Projeto.md'),
-    { ...comum, created: info.createdAt.slice(0, 10) },
-    `# ${info.title}
+    comum,
+    { created: info.createdAt.slice(0, 10), start_date: info.createdAt.slice(0, 10) },
+    `# ${numero} ${info.title}
 
-## 📝 Briefing
+## Briefing
 ${bloco('briefing', blocos.briefing)}
 
-## 🤖 Contexto da IA
-- Os dados de pré-produção (fichas, fontes, tratamento, tarefas, grafo) ficam em \`${path.relative(pasta, pastaDados)}\` e são mantidos pelo DocPrePro (http://localhost:3000).
+## Papel do Vini
+Direção (ajuste se for outro papel).
+
+## Contexto para agentes
+- Dados de pré-produção (fichas, fontes, tratamento, tarefas, grafo) em \`${path.relative(pasta, pastaDados)}\`, mantidos pelo DocPrePro (http://localhost:3000). Não edite os .json à mão.
 - IA não é fonte: toda afirmação factual precisa de citação conferida na fonte original.
 - Leituras do estúdio: [[Trilha_Documentario_Historico_com_IA]], pack_roteirista, pack_diretor.
 
-## 📋 Próximas Iterações
+## Próximas iterações
 ${bloco('iteracoes', blocos.iteracoes)}
+
+## Encerramento
+Entrega em 5_FINAL, retrospectiva feita, caches apagados, depois \`ARQUIVAR_PROJETO.cmd\`.
 `,
     blocos
   );
@@ -121,7 +151,8 @@ ${bloco('iteracoes', blocos.iteracoes)}
   if (!cofre) return;
   await escreverNota(
     path.join(cofre, ...PASTA_CARTOES.split('/'), `${slug}.md`),
-    { ...comum, created: info.createdAt.slice(0, 10), area: 'documentario', project: numero, pasta_drive: pasta },
+    { ...comum, area: 'documentario', project: numero },
+    { created: info.createdAt.slice(0, 10) },
     `# ${info.title}
 
 Cartão do documentário ${numero}. O projeto mora no Drive: \`${pasta}\`. Escreva aqui o que quiser; a ferramenta só atualiza os blocos marcados.
@@ -134,6 +165,42 @@ ${bloco('iteracoes', blocos.iteracoes)}
 `,
     blocos
   );
+}
+
+// Acrescenta o projeto ao registro de projetos do estúdio (AREAS/studio-ops/Registro_de_Projetos.md)
+// e avança o "próximo" do tipo. Não faz nada se a linha já existe ou se o cofre não está configurado.
+export async function registrarNoEstudio(slug: string, titulo: string, cliente = '') {
+  const cofre = getCofreDir();
+  if (!cofre) return;
+  const codigo = slug.match(/^([A-Z]{3}-\d{3})_/)?.[1];
+  if (!codigo) return;
+  const arquivo = path.join(cofre, 'AREAS', 'studio-ops', 'Registro_de_Projetos.md');
+  const texto = await fs.readFile(arquivo, 'utf-8').catch(() => null);
+  if (texto === null) return;
+  const linhas = texto.split(/\r?\n/);
+  if (linhas.some((l) => new RegExp(`^\\|\\s*${codigo}[\\s_|]`).test(l))) return;
+  const [tipo, n] = codigo.split('-');
+  const proximo = `${tipo}-${String(Number(n) + 1).padStart(3, '0')}`;
+  const nova = `| ${codigo} | ${titulo.replace(/\|/g, '/')} | ${cliente.replace(/\|/g, '/')} | ativo | \`${slug}\` | |`;
+  const saida: string[] = [];
+  let naTabela = false;
+  let inserido = false;
+  linhas.forEach((linha, i) => {
+    let l = linha;
+    if (new RegExp(`^\\|\\s*${tipo}\\s*\\|`).test(l)) {
+      const c = l.split('|');
+      if (c[c.length - 2].trim() < proximo) c[c.length - 2] = ` ${proximo} `;
+      l = c.join('|');
+    }
+    if (l.startsWith('## Projetos')) naTabela = true;
+    saida.push(l);
+    if (naTabela && !inserido && l.startsWith('|') && !(linhas[i + 1] ?? '').startsWith('|')) {
+      saida.push(nova);
+      inserido = true;
+    }
+  });
+  if (!inserido) saida.push(nova);
+  await gravarArquivo(arquivo, saida.join('\n'));
 }
 
 // Uma falha no estúdio nunca impede salvar na ferramenta.

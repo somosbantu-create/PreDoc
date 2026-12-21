@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "novo": "npx --yes tsx@4 --env-file=.env scripts/novo-projeto.ts",
+    "pedidos": "npx --yes tsx@4 --env-file=.env scripts/processar-pedidos.ts"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

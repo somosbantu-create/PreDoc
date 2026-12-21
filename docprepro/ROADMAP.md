@@ -15,7 +15,7 @@ hospedado, e formato legível/editável diretamente por qualquer agente de códi
 do projeto. `supabase/migrations/` fica no repo como histórico, sem ser mais referenciada pelo app.
 
 ## Documentários como projetos do estúdio (21/12/2026)
-Cada documentário é um projeto do estúdio do Vini: `H:\Meu Drive\estudio\PROJECTS\00NN_DOC_NOME`
+Cada documentário é um projeto do estúdio do Vini: `H:\Meu Drive\estudio\PROJECTS\DOC-NNN_NOME` (numeração própria dos documentários; o cliente, quando houver, entra no nome)
 (numeração sequencial do estúdio, código DOC), com as pastas `0_DOC`, `1_IMAGENS`, `2_VIDEOS`, `3_AUDIOS`,
 `4_EDIT` e `5_FINAL`. Os dados da ferramenta ficam em `0_DOC/docprepro` (a única pasta marcada como disponível
 off-line); as mídias ficam só na nuvem e o acervo as abre sob demanda. A ferramenta mantém
