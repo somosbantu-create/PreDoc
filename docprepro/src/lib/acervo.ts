@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getProjectRoot, PASTAS_MIDIA } from './data-dir';
+import { DESTINO_POR_TIPO, getProjectDir, getProjectRoot, PASTAS_MIDIA } from './data-dir';
 import { listDocuments } from './documents';
 import { listarFichas } from './fichas';
 import { createEdge, deleteEdge, listEdges, listNodes, type GraphEdge } from './graph';
@@ -71,8 +71,8 @@ const EXT: Record<string, { tipo: TipoItem; mime: string }> = {
   '.md': { tipo: 'texto', mime: 'text/markdown; charset=utf-8' },
 };
 
-// As mídias ficam nas pastas 01 a 04 do projeto, na nuvem. O id de uma mídia é o
-// caminho relativo à pasta do projeto, como "02_captacao/20270110_engenho/A001.mp4".
+// As mídias ficam nas pastas do projeto no Drive (0_DOC a 5_FINAL), fora da pasta de dados.
+// O id de uma mídia é o caminho relativo à pasta do projeto, como "2_VIDEOS/20270110_engenho/A001.mp4".
 export const pastaMidia = (projeto: string) => getProjectRoot(projeto);
 
 export function infoArquivo(nome: string) {
@@ -83,7 +83,10 @@ export function infoArquivo(nome: string) {
 export function caminhoMidia(projeto: string, nome: string): string {
   const base = path.resolve(getProjectRoot(projeto));
   const alvo = path.resolve(base, nome);
-  const permitido = PASTAS_MIDIA.some((p) => alvo.startsWith(path.join(base, p) + path.sep));
+  const dados = path.resolve(getProjectDir(projeto));
+  const permitido =
+    PASTAS_MIDIA.some((p) => alvo.startsWith(path.join(base, p) + path.sep)) &&
+    !(alvo === dados || alvo.startsWith(dados + path.sep));
   if (!permitido) throw new Error('Arquivo fora das pastas de mídia do projeto');
   return alvo;
 }
@@ -91,15 +94,16 @@ export function caminhoMidia(projeto: string, nome: string): string {
 // Para onde vai um arquivo enviado pela ferramenta, conforme o tipo.
 export function pastaDestino(nome: string): string {
   const t = infoArquivo(nome).tipo;
-  return t === 'video' || t === 'audio' ? '02_captacao' : '01_pesquisa';
+  return DESTINO_POR_TIPO[t] ?? DESTINO_POR_TIPO.outro ?? PASTAS_MIDIA[0];
 }
 
 // Pastas internas de programas de edição: muitos arquivos sem interesse para o acervo.
-const IGNORAR = /^(Adobe Premiere Pro Auto-Save|Auto-Save|Media Cache|Media Cache Files|Proxies?|Peak Files|Render Files|desktop\.ini)$/i;
+const IGNORAR = /^(00_Index_Projeto\.md|Adobe Premiere Pro Auto-Save|Auto-Save|Media Cache|Media Cache Files|Proxies?|Peak Files|Render Files|desktop\.ini)$/i;
 const LIMITE_MIDIAS = 3000;
 
 async function listarMidias(projeto: string) {
   const base = getProjectRoot(projeto);
+  const dados = path.resolve(getProjectDir(projeto));
   const saida: { nome: string; tamanho: number }[] = [];
   async function varrer(dir: string, profundidade: number) {
     if (saida.length >= LIMITE_MIDIAS) return;
@@ -108,6 +112,7 @@ async function listarMidias(projeto: string) {
       if (e.name.startsWith('.') || e.name.startsWith('~') || IGNORAR.test(e.name)) continue;
       const p = path.join(dir, e.name);
       if (e.isDirectory()) {
+        if (path.resolve(p) === dados) continue;
         if (profundidade < 4) await varrer(p, profundidade + 1);
       } else {
         const st = await fs.stat(p).catch(() => null);

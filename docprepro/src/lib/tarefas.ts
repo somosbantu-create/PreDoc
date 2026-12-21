@@ -1,6 +1,7 @@
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { getProjectDir, readJsonFile, writeJsonFile } from './data-dir';
+import { sincronizarEstudioEmSegundoPlano } from './cofre';
 import type { TarefaProjeto } from './modelo';
 
 const arquivo = (projeto: string) => path.join(getProjectDir(projeto), 'tarefas.json');
@@ -28,6 +29,7 @@ export async function criarTarefa(
   };
   tarefas.push(nova);
   await writeJsonFile(arquivo(projeto), tarefas);
+  sincronizarEstudioEmSegundoPlano(projeto);
   return nova;
 }
 
@@ -42,6 +44,7 @@ export async function atualizarTarefa(
   const { id: _id, criadoEm: _c, ...resto } = patch;
   tarefas[i] = { ...tarefas[i], ...resto };
   await writeJsonFile(arquivo(projeto), tarefas);
+  sincronizarEstudioEmSegundoPlano(projeto);
   return tarefas[i];
 }
 
@@ -50,6 +53,7 @@ export async function apagarTarefa(projeto: string, id: string): Promise<boolean
   const restantes = tarefas.filter((t) => t.id !== id);
   if (restantes.length === tarefas.length) return false;
   await writeJsonFile(arquivo(projeto), restantes);
+  sincronizarEstudioEmSegundoPlano(projeto);
   return true;
 }
 

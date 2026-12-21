@@ -2,8 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import matter from 'gray-matter';
 import { getProjectDir, gravarArquivo } from './data-dir';
-import { atualizarNotaNoCofre } from './cofre';
-import { getProject } from './projects';
+import { sincronizarEstudioEmSegundoPlano } from './cofre';
 
 // A ficha do projeto (projeto.md): o ponto de partida da pré-produção.
 // Todos os assistentes leem esta ficha antes de trabalhar.
@@ -67,9 +66,7 @@ export async function salvarFichaProjeto(projeto: string, patch: Partial<FichaPr
   const { notas, ...frontmatter } = nova;
   await fs.mkdir(path.dirname(arquivo(projeto)), { recursive: true });
   await gravarArquivo(arquivo(projeto), matter.stringify(notas || '', frontmatter));
-  // A nota do segundo cérebro acompanha a ficha; uma falha ali não impede salvar.
-  const info = await getProject(projeto);
-  await atualizarNotaNoCofre(projeto, info?.title ?? projeto, nova).catch((e) => console.error('Cofre:', e));
+  sincronizarEstudioEmSegundoPlano(projeto);
   return nova;
 }
 

@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import matter from 'gray-matter';
 import { getProjectDir, gravarArquivo } from './data-dir';
+import { orientacaoDoEstudio } from './cofre';
 import { buscarFontes } from './busca';
 import { gerarTexto } from './motores';
 import { verificarCitacoes } from './citacoes';
@@ -123,9 +124,10 @@ AFIRMAÇÃO: ${entrada}
 VEREDITO:`;
   } else {
     sensivel = true; // lê pessoas e tratamento
-    const [{ secoes }, pessoas] = await Promise.all([
+    const [{ secoes }, pessoas, orientacao] = await Promise.all([
       lerSecoes(projeto),
       listarFichas(projeto, 'pessoa') as Promise<Pessoa[]>,
+      orientacaoDoEstudio(),
     ]);
     const tratamento = SECOES_ESCRITAS.filter((s) => secoes[s.id])
       .map((s) => `${s.titulo}: ${secoes[s.id].slice(0, 800)}`)
@@ -140,7 +142,7 @@ ${tratamento || '(vazio)'}
 
 PESSOAS MAPEADAS:
 ${gente || '(nenhuma)'}
-
+${orientacao ? `\nORIENTAÇÃO DO ESTÚDIO (use como lente, sem citar):\n${orientacao}\n` : ''}
 ${entrada.trim() ? `PONTO PEDIDO: ${entrada}\n` : ''}Escreva 6 provocações, uma por tópico, cada uma com uma pergunta e uma frase dizendo por que importa:
 1. Premissa: o que o filme dá como certo?
 2. O outro lado: quem discordaria e por quê?

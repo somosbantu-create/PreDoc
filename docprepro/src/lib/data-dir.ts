@@ -3,34 +3,44 @@ import os from 'os';
 import path from 'path';
 import { randomUUID } from 'crypto';
 
-// Molde de pastas de um documentário (decidido em 21/12/2026):
+// Cada documentário é um projeto do estúdio (decidido com o Vini em 21/12/2026):
 //
-//   <raiz>/<AAAA>_<nome>/
-//     00_projeto/    espelhado no computador (Drive: "disponível off-line")
-//                    fichas, fontes, tratamento, tarefas, grafo, assistentes, índices
-//     01_pesquisa/   só nuvem: PDFs, livros, acervo, referências
-//     02_captacao/   só nuvem: brutos de vídeo e áudio
-//     03_montagem/   só nuvem: projetos do Premiere e do After Effects
-//     04_saidas/     só nuvem: cortes, renders e entregas
+//   H:\Meu Drive\estudio\PROJECTS\0021_DOC_NOME\
+//     0_DOC\           briefing, contratos, 00_Index_Projeto.md
+//       docprepro\     dados da ferramenta: a única pasta marcada como disponível off-line
+//     1_IMAGENS\ 2_VIDEOS\ 3_AUDIOS\ 4_EDIT\ 5_FINAL\   só nuvem
 //
-// A raiz vem de DOCPREPRO_DATA_DIR (ex.: H:\Meu Drive\Documentarios).
+// O Vini ainda vai reorganizar a pasta de projetos, então tudo aqui vem do .env,
+// com o padrão do estúdio quando a variável não existe.
 
-export const PASTA_DADOS = '00_projeto';
-export const PASTAS_MIDIA = ['01_pesquisa', '02_captacao', '03_montagem', '04_saidas'] as const;
+const lista = (v: string | undefined, padrao: string[]) =>
+  v ? v.split(',').map((x) => x.trim()).filter(Boolean) : padrao;
+
+export const PASTA_DADOS = process.env.DOCPREPRO_PASTA_DADOS || '0_DOC/docprepro';
+export const PASTAS_MIDIA = lista(process.env.DOCPREPRO_PASTAS_MIDIA, ['0_DOC', '1_IMAGENS', '2_VIDEOS', '3_AUDIOS', '4_EDIT', '5_FINAL']);
+export const CODIGO_PROJETO = process.env.DOCPREPRO_CODIGO || 'DOC';
+export const PASTA_INDICE = process.env.DOCPREPRO_PASTA_INDICE || '0_DOC';
+
+// Para onde vai um arquivo enviado pela ferramenta, por tipo: "video=2_VIDEOS,audio=3_AUDIOS,..."
+export const DESTINO_POR_TIPO: Record<string, string> = Object.fromEntries(
+  lista(process.env.DOCPREPRO_DESTINO, ['video=2_VIDEOS', 'audio=3_AUDIOS', 'imagem=1_IMAGENS', 'outro=0_DOC']).map((par) => par.split('='))
+);
 
 export function getDataDir(): string {
   return process.env.DOCPREPRO_DATA_DIR || path.join(os.homedir(), 'DocPrePro');
 }
 
 // Pasta inteira do projeto (dados + mídias).
+export const SLUG_VALIDO = /^[\w.+-]+$/;
+
 export function getProjectRoot(slug: string): string {
-  if (!/^[\w.-]+$/.test(slug)) throw new Error(`Projeto inválido: ${slug}`);
+  if (!SLUG_VALIDO.test(slug) || slug.startsWith('.')) throw new Error(`Projeto inválido: ${slug}`);
   return path.join(getDataDir(), slug);
 }
 
 // Pasta dos dados que a ferramenta lê e escreve (a parte espelhada).
 export function getProjectDir(slug: string): string {
-  return path.join(getProjectRoot(slug), PASTA_DADOS);
+  return path.join(getProjectRoot(slug), ...PASTA_DADOS.split('/'));
 }
 
 export function getProjectFilePath(slug: string): string {

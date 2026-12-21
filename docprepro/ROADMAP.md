@@ -14,15 +14,15 @@ O backend deixou de usar Supabase (Postgres + pgvector) e passou a persistir tud
 hospedado, e formato legível/editável diretamente por qualquer agente de código apontado para a pasta
 do projeto. `supabase/migrations/` fica no repo como histórico, sem ser mais referenciada pelo app.
 
-## Armazenamento no Drive com espelho local (21/12/2026)
-Cada documentário é uma pasta em `DOCPREPRO_DATA_DIR` (hoje `H:\Meu Drive\Documentarios`, conta pessoal):
-`<AAAA>_<nome>/{00_projeto,01_pesquisa,02_captacao,03_montagem,04_saidas}`. Só `00_projeto` (fichas,
-fontes, tratamento, tarefas, grafo, índices) fica marcada como disponível off-line no Drive para computador;
-mídias ficam só na nuvem e o acervo as abre sob demanda. Projeto reconhecido pelo `00_projeto/PROJECT.yaml`
-(sem índice central, para evitar conflito de sincronização); `projetos.csv` na raiz só recebe linhas novas.
-Gravação atômica (temporário + renomear), aviso de cópias em conflito no Painel, dossiê com data invertida
-no nome e nota de índice no segundo cérebro (`DOCPREPRO_VAULT_DIR/1_Projects`). Backup dos dados: histórico
-de versões do Drive; `scripts/backup-projetos.ps1` vale só para a pasta antiga no C:.
+## Documentários como projetos do estúdio (21/12/2026)
+Cada documentário é um projeto do estúdio do Vini: `H:\Meu Drive\estudio\PROJECTS\00NN_DOC_NOME`
+(numeração sequencial do estúdio, código DOC), com as pastas `0_DOC`, `1_IMAGENS`, `2_VIDEOS`, `3_AUDIOS`,
+`4_EDIT` e `5_FINAL`. Os dados da ferramenta ficam em `0_DOC/docprepro` (a única pasta marcada como disponível
+off-line); as mídias ficam só na nuvem e o acervo as abre sob demanda. A ferramenta mantém
+`0_DOC/00_Index_Projeto.md` e um cartão no cofre (`C:\estudio\AREAS\documentarios`), reescrevendo só os blocos
+`<!-- docprepro:... -->`. O Provocador lê notas do cofre como orientação (`DOCPREPRO_CONHECIMENTO`).
+Caminhos, código e nomes de pastas vêm do `.env` (ver `.env.example`), porque a pasta de projetos ainda vai ser
+reorganizada. Gravação atômica e aviso de cópias em conflito no Painel. Backup: histórico de versões do Drive.
 
 ## Fase 1: A Estrutura de Conhecimento (Core do Graph & Persistence)
 - [x] Schema de grafo local: `graph/nodes.json` e `graph/edges.json` por projeto (`src/lib/graph.ts`).

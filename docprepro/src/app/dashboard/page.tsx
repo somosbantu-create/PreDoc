@@ -52,7 +52,7 @@ export default function PainelPage() {
         <div className="p-8 h-full bg-[#0e0e0e] text-[#e5e2e1]">
           <h2 className="text-xl mb-2">Comece um projeto</h2>
           <p className="text-sm text-[#b4b5b5]">
-            Use o seletor no topo da tela e escolha &quot;+ Novo projeto&quot;. O projeto vira uma pasta no Drive, com os dados espelhados no computador.
+            Use o seletor no topo da tela e escolha &quot;+ Novo projeto&quot;. O documentário vira um projeto do estúdio no Drive, com os dados espelhados no computador.
           </p>
         </div>
       </>
@@ -96,7 +96,7 @@ export default function PainelPage() {
           <div className="mb-6 max-w-3xl border border-[#262626] rounded p-4 text-sm bg-[#131313]">
             <p className="text-[#00d0fe] font-mono text-xs mb-2">ESPELHO LOCAL</p>
             <p className="mb-1">
-              No Explorador de Arquivos, clique com o botão direito em <span className="font-mono">00_projeto</span> e escolha{' '}
+              No Explorador de Arquivos, clique com o botão direito na pasta abaixo e escolha{' '}
               <strong>Acesso off-line → Disponível off-line</strong>. Assim fichas e índices ficam no computador e as mídias seguem só na nuvem.
             </p>
             <p className="font-mono text-xs text-[#7a7a7a] break-all mb-2">{p.pastaDados}</p>
