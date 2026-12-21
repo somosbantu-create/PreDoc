@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "novo": "npx --yes tsx@4 --env-file=.env scripts/novo-projeto.ts",
-    "pedidos": "npx --yes tsx@4 --env-file=.env scripts/processar-pedidos.ts"
+    "pedidos": "npx --yes tsx@4 --env-file=.env scripts/processar-pedidos.ts",
+    "assistente": "npx --yes tsx@4 --env-file=.env scripts/assistente.ts"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

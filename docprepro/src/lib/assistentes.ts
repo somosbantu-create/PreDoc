@@ -80,11 +80,23 @@ function blocoFontes(fontes: { titulo: string; texto: string }[]) {
   return fontes.map((f, i) => `[Fonte ${i + 1}] ${f.titulo}\n${f.texto}`).join('\n\n---\n\n');
 }
 
+type FonteUsada = { titulo: string; texto: string; url: string | null };
+export type Preparo = { tipo: TipoAssistente; entrada: string; prompt: string; fontes: FonteUsada[]; sensivel: boolean };
+
+// Roda um assistente inteiro pelo motor configurado (API, nuvem ou local).
 export async function executarAssistente(projeto: string, tipo: TipoAssistente, entrada: string): Promise<Execucao> {
+  const preparo = await prepararAssistente(projeto, tipo, entrada);
+  const { texto, motor } = await gerarTexto(tipo, preparo.prompt, { sensivel: preparo.sensivel });
+  return registrarResultado(projeto, preparo, texto, motor);
+}
+
+// Parte 1: monta o pedido (ficha, fontes buscadas, tratamento). Também usada quando o motor é
+// uma conversa do Claude Code: o agente lê o prompt, responde, e devolve pelo registrarResultado.
+export async function prepararAssistente(projeto: string, tipo: TipoAssistente, entrada: string): Promise<Preparo> {
   const ficha = await lerFichaProjeto(projeto);
   const contextoProjeto = fichaComoTexto(ficha);
   let prompt = '';
-  let fontes: { titulo: string; texto: string; url: string | null }[] = [];
+  let fontes: FonteUsada[] = [];
   let sensivel = false;
 
   if (tipo === 'pesquisador' || tipo === 'checador') {
@@ -152,7 +164,12 @@ ${entrada.trim() ? `PONTO PEDIDO: ${entrada}\n` : ''}Escreva 6 provocações, um
 6. Público: o que o público já sabe e o que o filme acrescenta?`;
   }
 
-  const { texto, motor } = await gerarTexto(tipo, prompt, { sensivel });
+  return { tipo, entrada, prompt, fontes, sensivel };
+}
+
+// Parte 2: confere as citações por código, decide o veredito, grava e abre a tarefa de revisão.
+export async function registrarResultado(projeto: string, preparo: Preparo, texto: string, motor: string): Promise<Execucao> {
+  const { tipo, entrada, fontes } = preparo;
   const saida = texto.trim();
   const verificacao = tipo === 'provocador' ? null : verificarCitacoes(saida, fontes);
 
