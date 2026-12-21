@@ -6,6 +6,7 @@ import { listarFichas } from './fichas';
 import { listDocuments } from './documents';
 import { listarTarefas } from './tarefas';
 import { getProject } from './projects';
+import { lerFichaProjeto, MODOS_DOCUMENTAIS } from './projeto-ficha';
 import { ROTULO_ESTADO, type Locacao, type Pessoa } from './modelo';
 
 // O tratamento é um documento vivo: as seções escritas à mão ficam em
@@ -63,13 +64,14 @@ export async function salvarSecoes(projeto: string, novas: Partial<Secoes>) {
 }
 
 export async function montarTratamento(projeto: string): Promise<string> {
-  const [{ secoes, atualizadoEm }, pessoas, locacoes, fontes, tarefas, info] = await Promise.all([
+  const [{ secoes, atualizadoEm }, pessoas, locacoes, fontes, tarefas, info, ficha] = await Promise.all([
     lerSecoes(projeto),
     listarFichas(projeto, 'pessoa') as Promise<Pessoa[]>,
     listarFichas(projeto, 'locacao') as Promise<Locacao[]>,
     listDocuments(projeto),
     listarTarefas(projeto),
     getProject(projeto),
+    lerFichaProjeto(projeto),
   ]);
 
   const titulo = info?.title ?? projeto;
@@ -78,6 +80,19 @@ export async function montarTratamento(projeto: string): Promise<string> {
     const def = SECOES_ESCRITAS.find((s) => s.id === id)!;
     linhas.push(`## ${def.titulo}`, '', secoes[id] || '_(a escrever)_', '');
   };
+
+  const tecnica = [
+    ['Tema', ficha.tema],
+    ['Formato', [ficha.formato, ficha.duracao].filter(Boolean).join(', ')],
+    ['Modo documental', ficha.modos.map((m) => MODOS_DOCUMENTAIS.find((x) => x.id === m)?.nome ?? m).join(', ')],
+    ['Público', ficha.publico],
+    ['Entrega prevista', ficha.prazoEntrega ?? ''],
+    ['Equipe', ficha.equipe],
+  ].filter(([, v]) => v);
+  if (tecnica.length) {
+    linhas.push('## Ficha técnica', '', ...tecnica.map(([k, v]) => `- **${k}:** ${v}`), '');
+  }
+  if (ficha.pergunta) linhas.push('## Pergunta do filme', '', ficha.pergunta, '');
 
   escrita('logline');
   escrita('sinopse');

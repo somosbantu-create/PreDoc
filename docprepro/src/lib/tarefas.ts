@@ -44,3 +44,45 @@ export async function atualizarTarefa(
   await writeJsonFile(arquivo(projeto), tarefas);
   return tarefas[i];
 }
+
+export async function apagarTarefa(projeto: string, id: string): Promise<boolean> {
+  const tarefas = await listarTarefas(projeto);
+  const restantes = tarefas.filter((t) => t.id !== id);
+  if (restantes.length === tarefas.length) return false;
+  await writeJsonFile(arquivo(projeto), restantes);
+  return true;
+}
+
+// Lista-modelo da pré-produção de um documentário, para não começar do zero.
+export const MODELO_PRE: { titulo: string; de: number; ate: number; quem: string | null }[] = [
+  // de/ate: dias a partir do início. quem: null = a pessoa responsável; senão, o assistente.
+  { titulo: 'Preencher a ficha do projeto (tema, pergunta, abordagem)', de: 0, ate: 3, quem: null },
+  { titulo: 'Levantar fontes iniciais (artigos, vídeos, acervos)', de: 2, ate: 14, quem: null },
+  { titulo: 'Rodar o Provocador sobre tema e abordagem', de: 4, ate: 6, quem: 'Provocador' },
+  { titulo: 'Rodar o Pesquisador nas perguntas principais', de: 7, ate: 14, quem: 'Pesquisador' },
+  { titulo: 'Mapear personagens e fazer os primeiros contatos', de: 7, ate: 25, quem: null },
+  { titulo: 'Fazer as pré-entrevistas', de: 20, ate: 40, quem: null },
+  { titulo: 'Visitar locações e pedir autorizações', de: 20, ate: 40, quem: null },
+  { titulo: 'Escrever o tratamento (logline, sinopse, argumento)', de: 30, ate: 50, quem: null },
+  { titulo: 'Checar fatos do argumento com o Checador', de: 35, ate: 45, quem: 'Checador' },
+  { titulo: 'Coletar termos de imagem e voz', de: 35, ate: 56, quem: null },
+  { titulo: 'Fechar orçamento preliminar e cronograma', de: 40, ate: 52, quem: null },
+  { titulo: 'Revisar o projeto para edital ou parceiro', de: 52, ate: 60, quem: null },
+];
+
+export async function criarTarefasModelo(projeto: string, inicio: Date, responsavel: string) {
+  const criadas: TarefaProjeto[] = [];
+  const dia = (n: number) => new Date(inicio.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+  for (const m of MODELO_PRE) {
+    criadas.push(
+      await criarTarefa(projeto, {
+        titulo: m.titulo,
+        etapa: 'pre',
+        inicio: dia(m.de),
+        prazo: dia(m.ate),
+        responsavel: m.quem ? { tipo: 'assistente', nome: m.quem } : { tipo: 'pessoa', nome: responsavel },
+      })
+    );
+  }
+  return criadas;
+}

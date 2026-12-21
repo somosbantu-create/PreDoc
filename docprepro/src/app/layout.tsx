@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "DocPrePro",
-  description: "Ferramenta de Pré-Produção para Documentários",
+  description: "Ferramenta de documentário: pré, produção e pós",
 };
 
 export default function RootLayout({
@@ -25,7 +25,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="pt-BR" className="dark">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#0e0e0e] text-[#e5e2e1] min-h-screen`}
       >

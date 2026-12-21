@@ -55,8 +55,17 @@ O plano vigente (fases 0 a 4) e a crítica que o embasa ficam fora do repo, em C
   - [x] Tratamento vivo (`tratamento.md` + histórico) montado das fichas e tarefas, exportável
         em formato de edital; rascunho por seção com o modelo local (sensível).
   - [x] Citações conferidas por código (`src/lib/citacoes.ts`) no RAG e nos rascunhos.
-  - [ ] projeto.md (tema, pergunta, abordagem), Pesquisador/Checador/Provocador, dossiê,
-        aprovação de relações em lote, quadro de tarefas, teste de modelos.
+  - [x] Ficha do projeto (`projeto.md`: tema, pergunta, abordagem, modos de Nichols, público,
+        formato, entrega, editais), lida pelos assistentes e pelo tratamento.
+  - [x] Assistentes Pesquisador, Checador e Provocador (`src/lib/assistentes.ts`), tela `/pesquisa`,
+        histórico em `assistentes/`, dossiê em .md; cada execução vira tarefa "em revisão".
+  - [x] Relações do AutoLink aprovadas ou rejeitadas em lote (`/api/relacoes`).
+  - [x] Quadro de tarefas `/tarefas`: quadro, tabela, linha do tempo e minhas tarefas; lista-modelo
+        de 12 tarefas da pré.
+  - [x] Prontidão de filmagem (aba em `/pre`): bloqueio sem termo de imagem e voz.
+  - [x] Painel do projeto com números reais; fonte "nota ou texto colado"; menu em português.
+  - [x] Motor local com `num_ctx` e limite de resposta (antes o Ollama cortava prompts em 4096 tokens).
+  - [ ] Teste de modelos com gabarito de 10 perguntas; calendário; arrastar no quadro.
 - [ ] Fase 2 (produção): quadro com linha do tempo e calendário, cronograma, ordens do dia,
       checklists e autorizações, roteiros de entrevista, resumo diário.
 - [ ] Fase 3 (pós): pipeline do material bruto (transcrição, decupagem, ligação), XML para o

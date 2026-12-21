@@ -10,6 +10,9 @@ export default function DocsPage() {
   const [url, setUrl] = useState('');
   const [sourceType, setSourceType] = useState('youtube');
   const [status, setStatus] = useState('');
+  const [notaTitulo, setNotaTitulo] = useState('');
+  const [notaTexto, setNotaTexto] = useState('');
+  const [notaSensivel, setNotaSensivel] = useState(false);
 
   const [prompt, setPrompt] = useState('');
   const [template, setTemplate] = useState('roteiro');
@@ -27,11 +30,14 @@ export default function DocsPage() {
     try {
       const endpoint = sourceType === 'youtube' ? '/api/youtube'
                      : sourceType === 'web' ? '/api/scrape'
+                     : sourceType === 'nota' ? '/api/nota'
                      : '/api/academic';
 
       const payload = sourceType === 'academic'
         ? { project: activeProject.slug, query: url }
-        : { project: activeProject.slug, url };
+        : sourceType === 'nota'
+          ? { project: activeProject.slug, titulo: notaTitulo, texto: notaTexto, source_url: url, sensivel: notaSensivel }
+          : { project: activeProject.slug, url };
 
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -41,8 +47,10 @@ export default function DocsPage() {
       const data = await res.json();
 
       if (data.success) {
-        setStatus(`Sucesso! Coletado: ${data.document?.title || data.documents?.length + ' papers'}`);
+        setStatus(`Salvo: ${data.document?.title || data.documents?.length + ' artigos'}`);
         setUrl('');
+        setNotaTitulo('');
+        setNotaTexto('');
       } else {
         setStatus(`Erro: ${data.error}`);
       }
@@ -99,7 +107,7 @@ export default function DocsPage() {
 
   return (
     <>
-      <TopBar title="Docs & RAG Engine" />
+      <TopBar title="Fontes e busca" />
       <div className="flex h-full bg-[#0e0e0e] text-[#e5e2e1] overflow-hidden">
 
         {/* Left Column: Data Collection (Phase 2) */}
@@ -121,12 +129,40 @@ export default function DocsPage() {
                  <option value="youtube">YouTube (Transcrição)</option>
                  <option value="web">Web Scraping (Artigos/Notícias)</option>
                  <option value="academic">Acadêmico (arXiv search)</option>
+                 <option value="nota">Nota ou texto colado (campo, livro, PDF)</option>
                </select>
              </div>
 
+             {sourceType === 'nota' && (
+               <>
+                 <div>
+                   <label className="text-xs text-[#b4b5b5] font-mono block mb-1">TÍTULO</label>
+                   <input
+                     type="text"
+                     value={notaTitulo}
+                     onChange={(e) => setNotaTitulo(e.target.value)}
+                     placeholder="Ex: Anotações da visita ao sindicato"
+                     className="w-full bg-[#1a1a1a] border border-[#262626] rounded text-sm p-2 text-[#e5e2e1] focus:border-[#ffb000] focus:outline-none"
+                   />
+                 </div>
+                 <div>
+                   <label className="text-xs text-[#b4b5b5] font-mono block mb-1">TEXTO</label>
+                   <textarea
+                     value={notaTexto}
+                     onChange={(e) => setNotaTexto(e.target.value)}
+                     className="w-full h-40 bg-[#1a1a1a] border border-[#262626] rounded text-sm p-2 text-[#e5e2e1] focus:border-[#ffb000] focus:outline-none"
+                   />
+                 </div>
+                 <label className="flex items-center gap-2 text-xs font-mono text-[#b4b5b5]">
+                   <input type="checkbox" checked={notaSensivel} onChange={(e) => setNotaSensivel(e.target.checked)} />
+                   Sensível: só modelos locais leem
+                 </label>
+               </>
+             )}
+
              <div>
                <label className="text-xs text-[#b4b5b5] font-mono block mb-1">
-                 {sourceType === 'academic' ? 'TERMO DE BUSCA' : 'URL DA FONTE'}
+                 {sourceType === 'academic' ? 'TERMO DE BUSCA' : sourceType === 'nota' ? 'ORIGEM (opcional: link ou referência)' : 'URL DA FONTE'}
                </label>
                <input
                  type="text"

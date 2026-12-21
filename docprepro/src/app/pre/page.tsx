@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import TopBar from '@/components/TopBar';
+import FichaProjeto from '@/components/pre/FichaProjeto';
+import Prontidao from '@/components/pre/Prontidao';
 import { useActiveProject } from '@/hooks/useActiveProject';
 import {
   ESTADOS_ACESSO_LOCACAO,
@@ -12,7 +14,7 @@ import {
   type Pessoa,
 } from '@/lib/modelo';
 
-type Aba = 'pessoa' | 'locacao' | 'tratamento';
+type Aba = 'projeto' | 'pessoa' | 'locacao' | 'tratamento' | 'prontidao';
 
 const campo =
   'w-full bg-[#1a1a1a] border border-[#262626] rounded text-sm p-2 text-[#e5e2e1] focus:border-[#ffb000] focus:outline-none';
@@ -30,7 +32,7 @@ const COR_ESTADO: Record<string, string> = {
 
 export default function PreProducaoPage() {
   const { activeProject } = useActiveProject();
-  const [aba, setAba] = useState<Aba>('pessoa');
+  const [aba, setAba] = useState<Aba>('projeto');
 
   return (
     <>
@@ -39,9 +41,11 @@ export default function PreProducaoPage() {
         <div className="flex border-b border-[#262626] px-6">
           {(
             [
+              ['projeto', 'Projeto'],
               ['pessoa', 'Pessoas'],
               ['locacao', 'Locações'],
               ['tratamento', 'Tratamento'],
+              ['prontidao', 'Prontidão de filmagem'],
             ] as [Aba, string][]
           ).map(([id, nome]) => (
             <button
@@ -57,6 +61,10 @@ export default function PreProducaoPage() {
         </div>
         {!activeProject ? (
           <p className="p-6 text-xs font-mono text-[#ffb4ab]">Selecione ou crie um projeto no topo da tela.</p>
+        ) : aba === 'projeto' ? (
+          <FichaProjeto projeto={activeProject.slug} />
+        ) : aba === 'prontidao' ? (
+          <Prontidao projeto={activeProject.slug} />
         ) : aba === 'tratamento' ? (
           <Tratamento projeto={activeProject.slug} />
         ) : (

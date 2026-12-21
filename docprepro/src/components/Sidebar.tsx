@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { LayoutDashboard, Image as ImageIcon, GitMerge, FileText, ClipboardList } from 'lucide-react';
+import { LayoutDashboard, Image as ImageIcon, GitMerge, FileText, ClipboardList, Search, KanbanSquare } from 'lucide-react';
 
 // Timeline, Transcriptions, Pitch Deck e Budget ainda são só maquete: as páginas
 // continuam no código, mas ficam fora do menu até terem dados reais (ver plano, fase 1).
@@ -11,12 +11,13 @@ export default function Sidebar() {
         <h1 className="text-xl font-semibold text-[#e5e2e1] font-geist">DocPrePro</h1>
       </div>
       <nav className="flex-1 p-4 space-y-2">
-        <NavItem href="/dashboard" icon={<LayoutDashboard size={18} />} label="Dashboard" />
+        <NavItem href="/dashboard" icon={<LayoutDashboard size={18} />} label="Painel" />
         <NavItem href="/pre" icon={<ClipboardList size={18} />} label="Pré-produção" />
-        <NavItem href="/canvas" icon={<ImageIcon size={18} />} label="Moodboard & Canvas" />
-        <NavItem href="/graph" icon={<GitMerge size={18} />} label="Knowledge Graph" />
-        <NavItem href="/roadmap" icon={<FileText size={18} />} label="Roadmap" />
-        <NavItem href="/docs" icon={<FileText size={18} />} label="Docs & RAG" />
+        <NavItem href="/pesquisa" icon={<Search size={18} />} label="Pesquisa" />
+        <NavItem href="/tarefas" icon={<KanbanSquare size={18} />} label="Tarefas" />
+        <NavItem href="/docs" icon={<FileText size={18} />} label="Fontes e busca" />
+        <NavItem href="/graph" icon={<GitMerge size={18} />} label="Grafo" />
+        <NavItem href="/canvas" icon={<ImageIcon size={18} />} label="Moodboard" />
       </nav>
     </div>
   );

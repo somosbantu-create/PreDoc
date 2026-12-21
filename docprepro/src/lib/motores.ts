@@ -3,13 +3,20 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-type MotorBase = { local: boolean; modelo_texto?: string; modelo_embedding?: string };
+type MotorBase = {
+  local: boolean;
+  modelo_texto?: string;
+  modelo_embedding?: string;
+  contexto?: number; // janela de contexto em tokens (Ollama usa 4096 se não for dito)
+  max_resposta?: number; // limite de tokens gerados, evita respostas em laço
+  tempo_limite_s?: number;
+};
 type MotorOllama = MotorBase & { tipo: 'ollama'; url: string };
 type MotorGemini = MotorBase & { tipo: 'gemini'; chave_env: string };
 type MotorOpenAI = MotorBase & { tipo: 'openai'; url: string; chave_env: string };
 type Motor = MotorOllama | MotorGemini | MotorOpenAI;
 
-export type Tarefa = 'embedding' | 'resposta_rag' | 'rascunho_tratamento';
+export type Tarefa = 'embedding' | 'resposta_rag' | 'rascunho_tratamento' | 'pesquisador' | 'checador' | 'provocador';
 
 type Config = { motores: Record<string, Motor>; tarefas: Record<string, string[]> };
 
@@ -72,11 +79,12 @@ async function tentarEmOrdem<T>(
   throw new Error(`Todos os motores falharam para "${tarefa}" — ${erros.join(' | ')}`);
 }
 
-async function postJson(url: string, body: unknown, headers: Record<string, string> = {}) {
+async function postJson(url: string, body: unknown, headers: Record<string, string> = {}, tempoLimiteS = 300) {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(tempoLimiteS * 1000),
   });
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}: ${(await res.text()).slice(0, 300)}`);
   return res.json();
@@ -127,19 +135,27 @@ export async function gerarTexto(
   const { resultado, motor } = await tentarEmOrdem(tarefa, opcoes.sensivel ?? false, async (m) => {
     if (!m.modelo_texto) throw new Error('motor sem modelo_texto');
     if (m.tipo === 'ollama') {
-      const data = await postJson(`${m.url}/api/chat`, {
-        model: m.modelo_texto,
-        messages: [{ role: 'user', content: prompt }],
-        stream: false,
-        think: false,
-      });
+      const data = await postJson(
+        `${m.url}/api/chat`,
+        {
+          model: m.modelo_texto,
+          messages: [{ role: 'user', content: prompt }],
+          stream: false,
+          think: false,
+          // Sem num_ctx o Ollama corta o começo de prompts longos, e as instruções se perdem.
+          options: { num_ctx: m.contexto ?? 8192, num_predict: m.max_resposta ?? 1200 },
+        },
+        {},
+        m.tempo_limite_s
+      );
       return data.message.content as string;
     }
     if (m.tipo === 'openai') {
       const data = await postJson(
         `${m.url}/chat/completions`,
-        { model: m.modelo_texto, messages: [{ role: 'user', content: prompt }] },
-        { Authorization: `Bearer ${chave(m)}` }
+        { model: m.modelo_texto, messages: [{ role: 'user', content: prompt }], max_tokens: m.max_resposta ?? 1200 },
+        { Authorization: `Bearer ${chave(m)}` },
+        m.tempo_limite_s
       );
       return data.choices[0].message.content as string;
     }
