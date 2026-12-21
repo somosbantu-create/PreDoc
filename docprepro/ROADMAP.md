@@ -45,6 +45,11 @@ O plano vigente (fases 0 a 4) e a crítica que o embasa ficam fora do repo, em C
 - [x] Fase 0: dependências, commit do pivot local, `motores.yaml` com Ollama local
       (embeddinggemma + qwen3:8b) e fallback para APIs, Whisper na GPU, telas-maquete fora do menu,
       backup da pasta de projetos em repositório privado (`scripts/backup-projetos.ps1`).
-- [ ] Gabarito: 20 trechos decupados à mão no primeiro projeto real, para escolher os modelos.
-- [ ] Fase 1: fichas com proveniência, quadro de tarefas (pessoas e assistentes) com linha do tempo,
-      lista e visualizadores.
+- [ ] Fase 1 (pré-produção): projeto.md com tema, pergunta e abordagem; Pesquisador, Checador e
+      Provocador (método Espiral); dossiê de pesquisa e documento de alinhamento; fichas com
+      proveniência; quadro de tarefas básico. Teste de modelos: 10 perguntas de pesquisa avaliadas.
+- [ ] Fase 2 (produção): quadro com linha do tempo e calendário, cronograma, ordens do dia,
+      checklists e autorizações, roteiros de entrevista, resumo diário.
+- [ ] Fase 3 (pós): pipeline do material bruto (transcrição, decupagem, ligação), XML para o
+      Premiere, motion, rodadas de revisão. Gabarito de 20 trechos decupados à mão.
+- [ ] Fase 4 (condicional): assistente central, tarefas agendadas, MCP, ArtCraft.
