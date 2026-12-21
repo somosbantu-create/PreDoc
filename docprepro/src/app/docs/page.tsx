@@ -76,7 +76,15 @@ export default function DocsPage() {
         if (isRealRag) {
           setGeneratedDoc(data.answer);
           setRagSources(data.sources || []);
-          setRagStatus(data.sources?.length ? `Sucesso! ${data.sources.length} fonte(s) citada(s).` : 'Sucesso.');
+          const v = data.verificacao;
+          const conferencia = !v ? '' : v.semCitacao
+            ? ' Atenção: a resposta não citou nenhuma fonte.'
+            : v.problemas
+              ? ` Atenção: ${v.problemas} citação(ões) não conferem com as fontes. Não use sem checar.`
+              : v.semTrecho
+                ? ` ${v.semTrecho} citação(ões) sem trecho literal: confira o que foi afirmado.`
+                : ` ${v.citacoes.length} citação(ões) conferidas nas fontes.`;
+          setRagStatus((data.sources?.length ? `${data.sources.length} fonte(s) consultada(s).` : 'Pronto.') + conferencia);
         } else {
           setGeneratedDoc(data.result);
           setRagStatus(`Sucesso! Fontes usadas: ${data.sources_used.join(', ') || 'nenhuma'}`);

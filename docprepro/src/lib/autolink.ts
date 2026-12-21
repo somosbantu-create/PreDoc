@@ -48,6 +48,7 @@ export async function autoLinkDocument(params: {
       source_id: node.id,
       target_id: otherNode.id,
       type: 'RELATED',
+      estado: 'sugerida',
       strength: Number(similarity.toFixed(4)),
       notes: 'Sugerido automaticamente por similaridade de embeddings (AutoLink).',
     });

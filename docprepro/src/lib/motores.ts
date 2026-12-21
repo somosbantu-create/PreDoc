@@ -9,7 +9,7 @@ type MotorGemini = MotorBase & { tipo: 'gemini'; chave_env: string };
 type MotorOpenAI = MotorBase & { tipo: 'openai'; url: string; chave_env: string };
 type Motor = MotorOllama | MotorGemini | MotorOpenAI;
 
-export type Tarefa = 'embedding' | 'resposta_rag';
+export type Tarefa = 'embedding' | 'resposta_rag' | 'rascunho_tratamento';
 
 type Config = { motores: Record<string, Motor>; tarefas: Record<string, string[]> };
 

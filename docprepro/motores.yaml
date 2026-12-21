@@ -32,3 +32,5 @@ tarefas:
   # Embeddings precisam vir sempre do mesmo modelo, senão a comparação não vale.
   embedding: [local]
   resposta_rag: [local, gemini, groq]
+  # O tratamento cita pessoas e locações: roda sempre como sensível (só local).
+  rascunho_tratamento: [local]

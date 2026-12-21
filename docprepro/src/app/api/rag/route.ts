@@ -4,6 +4,7 @@ import { listNodes } from '@/lib/graph';
 import { getAllEmbeddings } from '@/lib/embeddings-store';
 import { embedText, generateAnswer } from '@/lib/embeddings';
 import { cosineSimilarity } from '@/lib/similarity';
+import { verificarCitacoes } from '@/lib/citacoes';
 
 const TOP_K = 5;
 
@@ -53,7 +54,7 @@ async function handleRealRag(project: string, query: string) {
     .map(({ doc, similarity }, i) => `[Fonte ${i + 1}] "${doc.title}" (similaridade: ${similarity.toFixed(2)})\n${doc.content.slice(0, 4000)}`)
     .join('\n\n---\n\n');
 
-  const prompt = `Você é um assistente de pesquisa para pré-produção de documentário. Responda à pergunta do usuário estritamente com base nas fontes abaixo. Sempre que usar uma informação, cite a fonte pelo número (ex: [Fonte 1]). Se as fontes não tiverem a resposta, diga isso claramente.
+  const prompt = `Você é um assistente de pesquisa para pré-produção de documentário. Responda à pergunta do usuário estritamente com base nas fontes abaixo. Sempre que usar uma informação, cite a fonte pelo número com um trecho copiado literalmente dela, assim: [Fonte 1: "trecho exato"]. Não invente fontes nem trechos. Se as fontes não tiverem a resposta, diga isso claramente.
 
 FONTES:
 ${contextBlock}
@@ -63,10 +64,16 @@ PERGUNTA: ${query}
 RESPOSTA (com citações):`;
 
   const answer = await generateAnswer(prompt);
+  // Conferência por código: a fonte citada existe e o trecho está mesmo no texto enviado ao modelo.
+  const verificacao = verificarCitacoes(
+    answer,
+    ranked.map(({ doc }) => ({ titulo: doc.title, texto: doc.content.slice(0, 4000) }))
+  );
 
   return NextResponse.json({
     success: true,
     answer,
+    verificacao,
     sources: ranked.map(({ doc, similarity }) => ({
       title: doc.title,
       source_url: doc.source_url,

@@ -48,6 +48,15 @@ O plano vigente (fases 0 a 4) e a crítica que o embasa ficam fora do repo, em C
 - [ ] Fase 1 (pré-produção): projeto.md com tema, pergunta e abordagem; Pesquisador, Checador e
       Provocador (método Espiral); dossiê de pesquisa e documento de alinhamento; fichas com
       proveniência; quadro de tarefas básico. Teste de modelos: 10 perguntas de pesquisa avaliadas.
+  - [x] Modelo de dados único em `src/lib/modelo.ts` (ficha, relação, tarefa); relações do AutoLink
+        nascem `sugerida`.
+  - [x] Tela `/pre`: pessoas e locações como fichas com estado de acesso e termo de imagem e voz
+        (`fichas/pessoas`, `fichas/locacoes`).
+  - [x] Tratamento vivo (`tratamento.md` + histórico) montado das fichas e tarefas, exportável
+        em formato de edital; rascunho por seção com o modelo local (sensível).
+  - [x] Citações conferidas por código (`src/lib/citacoes.ts`) no RAG e nos rascunhos.
+  - [ ] projeto.md (tema, pergunta, abordagem), Pesquisador/Checador/Provocador, dossiê,
+        aprovação de relações em lote, quadro de tarefas, teste de modelos.
 - [ ] Fase 2 (produção): quadro com linha do tempo e calendário, cronograma, ordens do dia,
       checklists e autorizações, roteiros de entrevista, resumo diário.
 - [ ] Fase 3 (pós): pipeline do material bruto (transcrição, decupagem, ligação), XML para o

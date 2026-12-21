@@ -25,6 +25,8 @@ export type GraphEdge = {
   type: string;
   strength?: number;
   notes?: string;
+  // Relações vindas de assistentes nascem "sugerida" e só contam depois de aprovadas (em lote).
+  estado?: 'sugerida' | 'aprovada';
   createdAt: string;
 };
 
