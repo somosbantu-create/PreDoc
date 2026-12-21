@@ -1,84 +1,32 @@
 'use client'
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import TopBar from "@/components/TopBar";
+import { useGraphData } from "@/hooks/useGraphData";
+import { useActiveProject } from "@/hooks/useActiveProject";
 
 const ForceGraph3D = dynamic(() => import('react-force-graph-3d'), { ssr: false });
 
-const INITIAL_DATA = {
-  nodes: [
-    { id: 'Dictatorship', group: 1, val: 20 },
-    { id: 'AI-5', group: 2, val: 10 },
-    { id: 'Censorship', group: 2, val: 10 },
-    { id: 'Press', group: 3, val: 5 },
-    { id: 'Exile', group: 3, val: 5 },
-    { id: 'Interviewee X', group: 4, val: 8 },
-  ],
-  links: [
-    { source: 'Dictatorship', target: 'AI-5' },
-    { source: 'Dictatorship', target: 'Exile' },
-    { source: 'AI-5', target: 'Censorship' },
-    { source: 'Censorship', target: 'Press' },
-    { source: 'Press', target: 'Interviewee X' },
-  ]
-};
-
-const STORAGE_KEY = 'docprepro-graph-data';
-
 export default function GraphPage() {
-  const [mounted, setMounted] = useState(false);
-  const [graphData, setGraphData] = useState<{nodes: any[], links: any[]}>(INITIAL_DATA);
+  const { activeProject } = useActiveProject();
+  const { data, loading, error, addNode, addEdge } = useGraphData(activeProject?.slug);
   const [newNodeName, setNewNodeName] = useState('');
   const [linkSource, setLinkSource] = useState('');
   const [linkTarget, setLinkTarget] = useState('');
   const fgRef = useRef<any>(null);
 
-  useEffect(() => {
-    setMounted(true);
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        setGraphData(JSON.parse(saved));
-      } catch(e) {
-        console.error('Failed to parse graph data', e);
-      }
-    }
-  }, []);
-
-  const saveGraph = (newData: {nodes: any[], links: any[]}) => {
-    setGraphData(newData);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
-  };
-
   const handleAddNode = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newNodeName.trim()) return;
-
-    const newNode = { id: newNodeName.trim(), group: Math.floor(Math.random() * 4) + 1, val: 10 };
-    if (graphData.nodes.some(n => n.id === newNode.id)) return; // prevent dupes
-
-    saveGraph({
-      nodes: [...graphData.nodes, newNode],
-      links: graphData.links
-    });
+    if (!newNodeName.trim() || !activeProject) return;
+    addNode(newNodeName.trim());
     setNewNodeName('');
   };
 
   const handleAddLink = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!linkSource.trim() || !linkTarget.trim()) return;
-
-    // Ensure both nodes exist
-    const sourceExists = graphData.nodes.find(n => n.id === linkSource.trim());
-    const targetExists = graphData.nodes.find(n => n.id === linkTarget.trim());
-
-    if (sourceExists && targetExists) {
-        saveGraph({
-        nodes: graphData.nodes,
-        links: [...graphData.links, { source: linkSource.trim(), target: linkTarget.trim() }]
-        });
-    }
+    if (!linkSource.trim() || !linkTarget.trim() || !activeProject) return;
+    addEdge(linkSource.trim(), linkTarget.trim());
     setLinkSource('');
     setLinkTarget('');
   };
@@ -96,15 +44,19 @@ export default function GraphPage() {
     }
   }, [fgRef]);
 
+  // NOTA PARA O KOMBAI:
+  // Você pode substituir todo o JSX abaixo pelo código gerado pelo Kombai.
+  // Apenas conecte os botões nas funções: handleAddNode, handleAddLink e leia de 'data'.
+
   return (
     <>
       <TopBar title="3D Knowledge Graph" />
       <div className="w-full h-full relative bg-[#0e0e0e] flex">
         <div className="flex-1 relative">
-            {mounted && (
+            {!loading && data.nodes.length > 0 && (
             <ForceGraph3D
                 ref={fgRef}
-                graphData={graphData}
+                graphData={data}
                 nodeLabel="id"
                 nodeColor={(node: any) => {
                 const colors = ['#ffb000', '#00d0fe', '#ffb4ab', '#c6c6c7'];
@@ -118,6 +70,30 @@ export default function GraphPage() {
             />
             )}
 
+            {loading && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                 <span className="text-[#ffb000] font-mono text-xs">Carregando grafo...</span>
+              </div>
+            )}
+
+            {!loading && !activeProject && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                 <span className="text-[#ffb4ab] font-mono text-xs">Selecione ou crie um projeto no topo da tela.</span>
+              </div>
+            )}
+
+            {!loading && activeProject && data.nodes.length === 0 && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                 <span className="text-[#524533] font-mono text-xs">Nenhum nó ainda. Ingira fontes em /docs ou adicione manualmente.</span>
+              </div>
+            )}
+
+            {error && (
+              <div className="absolute bottom-4 left-4 bg-[#1a1a1a]/90 border border-[#ffb4ab] rounded p-2">
+                 <span className="text-[#ffb4ab] font-mono text-xs">{error}</span>
+              </div>
+            )}
+
             <div className="absolute left-4 top-4 bg-[#1a1a1a]/80 backdrop-blur-md border border-[#262626] rounded p-4 pointer-events-none">
             <h3 className="text-[#ffb000] text-xs font-mono mb-2">CLUSTERS</h3>
             <ul className="text-sm space-y-1 text-[#b4b5b5]">
@@ -126,7 +102,7 @@ export default function GraphPage() {
                 <li><span className="inline-block w-2 h-2 rounded-full bg-[#ffb4ab] mr-2"></span>Type 3</li>
                 <li><span className="inline-block w-2 h-2 rounded-full bg-[#c6c6c7] mr-2"></span>Type 4</li>
             </ul>
-            <p className="mt-4 text-xs font-mono text-[#524533]">Nodes: {graphData.nodes.length}</p>
+            <p className="mt-4 text-xs font-mono text-[#524533]">Nodes: {data.nodes.length}</p>
             </div>
         </div>
 
@@ -143,7 +119,7 @@ export default function GraphPage() {
                     placeholder="Entity Name"
                     className="w-full bg-[#1a1a1a] border border-[#262626] rounded text-sm p-2 text-[#e5e2e1] focus:border-[#ffb000] focus:outline-none"
                 />
-                <button type="submit" className="w-full bg-[#262626] hover:border-[#ffb000] border border-transparent text-[#e5e2e1] py-2 rounded text-sm transition-colors">
+                <button type="submit" disabled={loading || !activeProject} className="w-full bg-[#262626] hover:border-[#ffb000] border border-transparent text-[#e5e2e1] py-2 rounded text-sm transition-colors disabled:opacity-50">
                     Add Node
                 </button>
             </form>
@@ -164,21 +140,15 @@ export default function GraphPage() {
                     placeholder="Target Node"
                     className="w-full bg-[#1a1a1a] border border-[#262626] rounded text-sm p-2 text-[#e5e2e1] focus:border-[#ffb000] focus:outline-none"
                 />
-                <button type="submit" className="w-full bg-[#262626] hover:border-[#ffb000] border border-transparent text-[#e5e2e1] py-2 rounded text-sm transition-colors">
+                <button type="submit" disabled={loading} className="w-full bg-[#262626] hover:border-[#ffb000] border border-transparent text-[#e5e2e1] py-2 rounded text-sm transition-colors disabled:opacity-50">
                     Link Nodes
                 </button>
             </form>
 
             <div className="mt-8 pt-4 border-t border-[#262626]">
-                <button
-                  onClick={() => {
-                      if(confirm('Reset graph to default?')) {
-                          saveGraph(INITIAL_DATA);
-                      }
-                  }}
-                  className="text-xs text-[#ffb4ab] hover:underline font-mono">
-                  [ Reset Graph ]
-                </button>
+                <p className="text-xs text-[#524533] font-mono">
+                  Armazenamento local · {activeProject ? activeProject.title : 'sem projeto ativo'}
+                </p>
             </div>
         </div>
       </div>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/Sidebar";
+import { ProjectProvider } from "@/hooks/useActiveProject";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,10 +29,12 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#0e0e0e] text-[#e5e2e1] min-h-screen`}
       >
-        <Sidebar />
-        <div className="ml-64 pt-16 h-screen overflow-hidden">
-          {children}
-        </div>
+        <ProjectProvider>
+          <Sidebar />
+          <div className="ml-64 pt-16 h-screen overflow-hidden">
+            {children}
+          </div>
+        </ProjectProvider>
       </body>
     </html>
   );

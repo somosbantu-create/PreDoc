@@ -1,45 +1,91 @@
 'use client'
 
-import { Tldraw } from 'tldraw'
-import 'tldraw/tldraw.css'
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Tldraw, type Editor } from 'tldraw';
+import 'tldraw/tldraw.css';
 import TopBar from "@/components/TopBar";
+import { useActiveProject } from "@/hooks/useActiveProject";
+
+const SAVE_DEBOUNCE_MS = 1500;
 
 export default function CanvasPage() {
+  const { activeProject } = useActiveProject();
+  const editorRef = useRef<Editor | null>(null);
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [syncStatus, setSyncStatus] = useState('');
 
-  // Note: Tldraw provides persistenceKey which writes to localStorage.
-  // To sync with Supabase, we would implement a custom store using useSyncDemo or similar.
-  // For the purpose of this exact roadmap requirement ("Persistência do Canvas"),
-  // we will rely on a mock or simple implementation that periodically hits our new API.
-  // Due to Tldraw's complex store API, a full custom sync engine is out of scope for a quick MVP,
-  // but we acknowledge the API route `/api/canvas` is ready for the Sync provider.
-  // We'll keep the robust local persistenceKey and add a "Sync to Cloud" button to demonstrate the connection.
+  const saveSnapshot = useCallback(() => {
+    if (!editorRef.current || !activeProject) return;
+    const snapshot = editorRef.current.getSnapshot();
+    fetch('/api/canvas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: activeProject.slug, snapshot }),
+    })
+      .then(() => setSyncStatus('Salvo'))
+      .catch(() => setSyncStatus('Erro ao salvar'));
+  }, [activeProject]);
 
-  const syncToCloud = async () => {
-     try {
-        const localState = localStorage.getItem('tldraw_docprepro-canvas');
-        if(localState) {
-            await fetch('/api/canvas', {
-               method: 'POST',
-               headers: { 'Content-Type': 'application/json' },
-               body: JSON.stringify({ documentId: 'default', state: JSON.parse(localState) })
-            });
-            alert('Synced to Supabase!');
+  const handleMount = useCallback(
+    (editor: Editor) => {
+      editorRef.current = editor;
+
+      if (activeProject) {
+        setSyncStatus('Carregando...');
+        fetch(`/api/canvas?project=${encodeURIComponent(activeProject.slug)}`)
+          .then((res) => res.json())
+          .then((json) => {
+            if (json.success && json.data) {
+              editor.loadSnapshot(json.data);
+            }
+            setSyncStatus('Sincronizado');
+          })
+          .catch(() => setSyncStatus('Erro ao carregar'));
+      }
+
+      const cleanup = editor.store.listen(
+        () => {
+          if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+          saveTimeoutRef.current = setTimeout(saveSnapshot, SAVE_DEBOUNCE_MS);
+        },
+        { source: 'user', scope: 'document' }
+      );
+
+      return () => cleanup();
+    },
+    [activeProject, saveSnapshot]
+  );
+
+  // Recarrega o snapshot do projeto ativo quando o usuário troca de projeto.
+  useEffect(() => {
+    if (!editorRef.current || !activeProject) return;
+    setSyncStatus('Carregando...');
+    fetch(`/api/canvas?project=${encodeURIComponent(activeProject.slug)}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success && json.data && editorRef.current) {
+          editorRef.current.loadSnapshot(json.data);
         }
-     } catch (e) {
-         console.error(e);
-     }
-  }
+        setSyncStatus('Sincronizado');
+      })
+      .catch(() => setSyncStatus('Erro ao carregar'));
+  }, [activeProject]);
 
   return (
     <>
       <TopBar title="Moodboard & Canvas" />
       <div className="w-full h-full relative" style={{ zIndex: 0 }}>
-        <Tldraw persistenceKey="docprepro-canvas" />
+        {!activeProject && (
+          <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0e0e0e]/80">
+            <span className="text-[#ffb4ab] font-mono text-sm">Selecione ou crie um projeto no topo da tela.</span>
+          </div>
+        )}
+        <Tldraw persistenceKey={activeProject ? `docprepro-canvas-${activeProject.slug}` : undefined} onMount={handleMount} />
 
         <div className="absolute right-4 top-4 w-80 bg-[#1a1a1a] border border-[#262626] rounded-md shadow-2xl overflow-hidden z-50">
            <div className="p-3 border-b border-[#262626] bg-[#201f1f] flex justify-between items-center">
              <h3 className="text-sm font-semibold text-[#ffb000] font-mono">AI ASSISTANT</h3>
-             <button onClick={syncToCloud} className="text-xs text-[#00d0fe] hover:underline font-mono">Cloud Sync</button>
+             <span className="text-xs text-[#00d0fe] font-mono">{syncStatus}</span>
            </div>
            <div className="p-4 space-y-4">
              <div>

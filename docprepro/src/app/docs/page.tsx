@@ -2,8 +2,11 @@
 
 import { useState } from 'react';
 import TopBar from "@/components/TopBar";
+import { useActiveProject } from '@/hooks/useActiveProject';
 
 export default function DocsPage() {
+  const { activeProject } = useActiveProject();
+
   const [url, setUrl] = useState('');
   const [sourceType, setSourceType] = useState('youtube');
   const [status, setStatus] = useState('');
@@ -12,16 +15,23 @@ export default function DocsPage() {
   const [template, setTemplate] = useState('roteiro');
   const [generatedDoc, setGeneratedDoc] = useState('');
   const [ragStatus, setRagStatus] = useState('');
+  const [ragSources, setRagSources] = useState<{ title: string; source_url: string | null; similarity: number }[]>([]);
 
   const handleCollect = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!activeProject) {
+      setStatus('Selecione um projeto antes de coletar.');
+      return;
+    }
     setStatus('Coletando...');
     try {
       const endpoint = sourceType === 'youtube' ? '/api/youtube'
                      : sourceType === 'web' ? '/api/scrape'
                      : '/api/academic';
 
-      const payload = sourceType === 'academic' ? { query: url } : { url };
+      const payload = sourceType === 'academic'
+        ? { project: activeProject.slug, query: url }
+        : { project: activeProject.slug, url };
 
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -43,18 +53,34 @@ export default function DocsPage() {
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!activeProject) {
+      setRagStatus('Selecione um projeto antes de gerar.');
+      return;
+    }
     setRagStatus('Gerando...');
+    setRagSources([]);
     try {
+      const isRealRag = template === 'analysis';
+      const body = isRealRag
+        ? { project: activeProject.slug, query: prompt }
+        : { project: activeProject.slug, prompt, templateType: template };
+
       const res = await fetch('/api/rag', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, templateType: template })
+        body: JSON.stringify(body)
       });
       const data = await res.json();
 
       if (data.success) {
-        setGeneratedDoc(data.result);
-        setRagStatus(`Sucesso! Fontes usadas: ${data.sources_used.join(', ')}`);
+        if (isRealRag) {
+          setGeneratedDoc(data.answer);
+          setRagSources(data.sources || []);
+          setRagStatus(data.sources?.length ? `Sucesso! ${data.sources.length} fonte(s) citada(s).` : 'Sucesso.');
+        } else {
+          setGeneratedDoc(data.result);
+          setRagStatus(`Sucesso! Fontes usadas: ${data.sources_used.join(', ') || 'nenhuma'}`);
+        }
       } else {
         setRagStatus(`Erro: ${data.error}`);
       }
@@ -70,7 +96,11 @@ export default function DocsPage() {
 
         {/* Left Column: Data Collection (Phase 2) */}
         <div className="w-1/3 border-r border-[#262626] p-6 flex flex-col bg-[#131313]">
-          <h2 className="text-[#ffb000] font-mono text-sm mb-6 border-b border-[#262626] pb-2">MOTOR DE COLETA (FASE 2)</h2>
+          <h2 className="text-[#ffb000] font-mono text-sm mb-6 border-b border-[#262626] pb-2">MOTOR DE COLETA</h2>
+
+          {!activeProject && (
+            <p className="text-xs font-mono text-[#ffb4ab] mb-4">Selecione ou crie um projeto no topo da tela.</p>
+          )}
 
           <form onSubmit={handleCollect} className="space-y-4">
              <div>
@@ -99,8 +129,8 @@ export default function DocsPage() {
                />
              </div>
 
-             <button type="submit" className="w-full bg-[#ffb000] text-[#0d0d0d] font-semibold py-2 rounded text-sm transition-colors hover:bg-[#ffba43]">
-               Coletar e Salvar no Supabase
+             <button type="submit" disabled={!activeProject} className="w-full bg-[#ffb000] text-[#0d0d0d] font-semibold py-2 rounded text-sm transition-colors hover:bg-[#ffba43] disabled:opacity-40">
+               Coletar e Salvar (AutoLink)
              </button>
 
              {status && <p className="text-xs font-mono mt-2 text-[#00d0fe]">{status}</p>}
@@ -109,7 +139,7 @@ export default function DocsPage() {
 
         {/* Right Column: AI Generation (Phase 3) */}
         <div className="flex-1 p-6 flex flex-col">
-          <h2 className="text-[#ffb000] font-mono text-sm mb-6 border-b border-[#262626] pb-2">ORQUESTRADOR DE IA (FASE 3)</h2>
+          <h2 className="text-[#ffb000] font-mono text-sm mb-6 border-b border-[#262626] pb-2">ORQUESTRADOR DE IA</h2>
 
           <form onSubmit={handleGenerate} className="flex space-x-4 mb-6">
              <div className="flex-1">
@@ -117,7 +147,7 @@ export default function DocsPage() {
                  type="text"
                  value={prompt}
                  onChange={(e) => setPrompt(e.target.value)}
-                 placeholder="Instruções adicionais para a IA..."
+                 placeholder={template === 'analysis' ? 'Pergunte algo sobre as fontes coletadas...' : 'Instruções adicionais para a IA...'}
                  className="w-full bg-[#1a1a1a] border border-[#262626] rounded text-sm p-2 text-[#e5e2e1] focus:border-[#ffb000] focus:outline-none"
                />
              </div>
@@ -127,17 +157,27 @@ export default function DocsPage() {
                  onChange={(e) => setTemplate(e.target.value)}
                  className="w-full bg-[#1a1a1a] border border-[#262626] rounded text-sm p-2 text-[#e5e2e1] focus:border-[#ffb000] focus:outline-none"
                >
-                 <option value="roteiro">Roteiro (Draft)</option>
-                 <option value="pitch-deck">Pitch Deck</option>
-                 <option value="analysis">Análise Livre</option>
+                 <option value="roteiro">Roteiro (Export de Prompt)</option>
+                 <option value="pitch-deck">Pitch Deck (Export de Prompt)</option>
+                 <option value="analysis">Análise Livre (RAG real)</option>
                </select>
              </div>
-             <button type="submit" className="bg-[#262626] hover:border-[#ffb000] border border-transparent text-[#e5e2e1] px-4 py-2 rounded text-sm transition-colors">
-               Gerar Documento
+             <button type="submit" disabled={!activeProject} className="bg-[#262626] hover:border-[#ffb000] border border-transparent text-[#e5e2e1] px-4 py-2 rounded text-sm transition-colors disabled:opacity-40">
+               Gerar
              </button>
           </form>
 
           {ragStatus && <p className="text-xs font-mono mb-4 text-[#ffb4ab]">{ragStatus}</p>}
+
+          {ragSources.length > 0 && (
+            <div className="mb-4 text-xs font-mono text-[#b4b5b5] space-y-1">
+              {ragSources.map((s, i) => (
+                <div key={i}>
+                  [Fonte {i + 1}] {s.title} {s.source_url ? `— ${s.source_url}` : ''} (sim: {s.similarity.toFixed(2)})
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="flex-1 bg-[#1a1a1a] border border-[#262626] rounded relative overflow-hidden">
              <div className="absolute top-0 left-0 right-0 bg-[#201f1f] border-b border-[#262626] p-2 flex justify-between items-center">

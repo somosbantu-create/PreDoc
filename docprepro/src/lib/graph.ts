@@ -1,59 +1,100 @@
-import { createClient } from '@supabase/supabase-js';
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://mmudlepfnxxnjjdvdvps.supabase.co',
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
-);
+import { randomUUID } from 'crypto';
+import {
+  ensureProjectTree,
+  getEdgesFilePath,
+  getNodesFilePath,
+  readJsonFile,
+  writeJsonFile,
+} from './data-dir';
 
 export type GraphNode = {
-  id?: string;
+  id: string;
   type: 'CONCEPT' | 'SOURCE' | 'PERSON' | 'LOCATION' | 'SCENE' | 'DOCUMENT';
   content: string;
   position_x?: number;
   position_y?: number;
   position_z?: number;
-  metadata?: any;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
 };
 
 export type GraphEdge = {
-  id?: string;
+  id: string;
   source_id: string;
   target_id: string;
   type: string;
   strength?: number;
   notes?: string;
+  createdAt: string;
 };
 
-export async function createNode(node: GraphNode) {
-  const { data, error } = await supabase.from('graph_nodes').insert([node]).select().single();
-  if (error) throw error;
-  return data;
+export async function listNodes(projectSlug: string): Promise<GraphNode[]> {
+  return readJsonFile<GraphNode[]>(getNodesFilePath(projectSlug), []);
 }
 
-export async function getNodes() {
-  const { data, error } = await supabase.from('graph_nodes').select('*');
-  if (error) throw error;
-  return data;
+export async function listEdges(projectSlug: string): Promise<GraphEdge[]> {
+  return readJsonFile<GraphEdge[]>(getEdgesFilePath(projectSlug), []);
 }
 
-export async function createEdge(edge: GraphEdge) {
-  const { data, error } = await supabase.from('graph_edges').insert([edge]).select().single();
-  if (error) throw error;
-  return data;
+export async function createNode(
+  projectSlug: string,
+  node: Omit<GraphNode, 'id' | 'createdAt'>
+): Promise<GraphNode> {
+  await ensureProjectTree(projectSlug);
+  const nodes = await listNodes(projectSlug);
+  const newNode: GraphNode = { ...node, id: randomUUID(), createdAt: new Date().toISOString() };
+  nodes.push(newNode);
+  await writeJsonFile(getNodesFilePath(projectSlug), nodes);
+  return newNode;
 }
 
-export async function getEdges() {
-  const { data, error } = await supabase.from('graph_edges').select('*');
-  if (error) throw error;
-  return data;
+export async function updateNode(
+  projectSlug: string,
+  id: string,
+  patch: Partial<Omit<GraphNode, 'id' | 'createdAt'>>
+): Promise<GraphNode | null> {
+  const nodes = await listNodes(projectSlug);
+  const index = nodes.findIndex((n) => n.id === id);
+  if (index === -1) return null;
+  nodes[index] = { ...nodes[index], ...patch };
+  await writeJsonFile(getNodesFilePath(projectSlug), nodes);
+  return nodes[index];
 }
 
-export async function getGraphData() {
-    const nodes = await getNodes();
-    const links = await getEdges();
+export async function deleteNode(projectSlug: string, id: string): Promise<void> {
+  const nodes = await listNodes(projectSlug);
+  await writeJsonFile(getNodesFilePath(projectSlug), nodes.filter((n) => n.id !== id));
 
-    return {
-        nodes: nodes.map(n => ({ ...n, id: n.id, name: n.content, group: n.type === 'CONCEPT' ? 1 : n.type === 'PERSON' ? 2 : 3 })),
-        links: links.map(l => ({ ...l, source: l.source_id, target: l.target_id }))
-    };
+  const edges = await listEdges(projectSlug);
+  const remaining = edges.filter((e) => e.source_id !== id && e.target_id !== id);
+  await writeJsonFile(getEdgesFilePath(projectSlug), remaining);
+}
+
+export async function createEdge(
+  projectSlug: string,
+  edge: Omit<GraphEdge, 'id' | 'createdAt'>
+): Promise<GraphEdge> {
+  await ensureProjectTree(projectSlug);
+  const edges = await listEdges(projectSlug);
+  const newEdge: GraphEdge = { ...edge, id: randomUUID(), createdAt: new Date().toISOString() };
+  edges.push(newEdge);
+  await writeJsonFile(getEdgesFilePath(projectSlug), edges);
+  return newEdge;
+}
+
+export async function deleteEdge(projectSlug: string, id: string): Promise<void> {
+  const edges = await listEdges(projectSlug);
+  await writeJsonFile(getEdgesFilePath(projectSlug), edges.filter((e) => e.id !== id));
+}
+
+export async function getGraphData(projectSlug: string) {
+  const [nodes, links] = await Promise.all([listNodes(projectSlug), listEdges(projectSlug)]);
+
+  const groupFor = (type: GraphNode['type']) =>
+    type === 'CONCEPT' ? 1 : type === 'PERSON' ? 2 : type === 'SOURCE' ? 3 : 4;
+
+  return {
+    nodes: nodes.map((n) => ({ ...n, name: n.content, group: groupFor(n.type) })),
+    links: links.map((l) => ({ ...l, source: l.source_id, target: l.target_id })),
+  };
 }
