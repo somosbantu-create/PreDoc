@@ -1,0 +1,150 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import yaml from 'js-yaml';
+import { GoogleGenerativeAI } from '@google/generative-ai';
+
+type MotorBase = { local: boolean; modelo_texto?: string; modelo_embedding?: string };
+type MotorOllama = MotorBase & { tipo: 'ollama'; url: string };
+type MotorGemini = MotorBase & { tipo: 'gemini'; chave_env: string };
+type MotorOpenAI = MotorBase & { tipo: 'openai'; url: string; chave_env: string };
+type Motor = MotorOllama | MotorGemini | MotorOpenAI;
+
+export type Tarefa = 'embedding' | 'resposta_rag';
+
+type Config = { motores: Record<string, Motor>; tarefas: Record<string, string[]> };
+
+const CONFIG_PATH = process.env.DOCPREPRO_MOTORES ?? path.join(process.cwd(), 'motores.yaml');
+
+let cache: { config: Config; loadedAt: number } | null = null;
+
+async function loadConfig(): Promise<Config> {
+  // Relê o arquivo a cada 10 s, para trocar de modelo sem reiniciar o app.
+  if (cache && Date.now() - cache.loadedAt < 10_000) return cache.config;
+  const raw = await readFile(CONFIG_PATH, 'utf8');
+  const config = yaml.load(raw) as Config;
+  if (!config?.motores || !config?.tarefas) {
+    throw new Error(`motores.yaml inválido em ${CONFIG_PATH}`);
+  }
+  cache = { config, loadedAt: Date.now() };
+  return config;
+}
+
+async function motoresPara(tarefa: Tarefa, sensivel: boolean): Promise<[string, Motor][]> {
+  const config = await loadConfig();
+  const nomes = config.tarefas[tarefa] ?? [];
+  const lista = nomes
+    .map((nome) => [nome, config.motores[nome]] as [string, Motor])
+    .filter(([nome, motor]) => {
+      if (!motor) throw new Error(`motores.yaml: tarefa "${tarefa}" cita o motor "${nome}", que não existe`);
+      return !sensivel || motor.local;
+    });
+  if (lista.length === 0) {
+    throw new Error(
+      sensivel
+        ? `Nenhum motor local configurado para "${tarefa}": conteúdo sensível não pode sair da máquina.`
+        : `Nenhum motor configurado para "${tarefa}" em motores.yaml.`
+    );
+  }
+  return lista;
+}
+
+function chave(motor: { chave_env: string }): string {
+  const valor = process.env[motor.chave_env];
+  if (!valor) throw new Error(`${motor.chave_env} não está definida no .env`);
+  return valor;
+}
+
+async function tentarEmOrdem<T>(
+  tarefa: Tarefa,
+  sensivel: boolean,
+  executar: (motor: Motor) => Promise<T>
+): Promise<{ resultado: T; motor: string }> {
+  const erros: string[] = [];
+  for (const [nome, motor] of await motoresPara(tarefa, sensivel)) {
+    try {
+      return { resultado: await executar(motor), motor: nome };
+    } catch (erro) {
+      const msg = erro instanceof Error ? erro.message : String(erro);
+      console.warn(`[motores] ${tarefa} falhou em "${nome}": ${msg}`);
+      erros.push(`${nome}: ${msg}`);
+    }
+  }
+  throw new Error(`Todos os motores falharam para "${tarefa}" — ${erros.join(' | ')}`);
+}
+
+async function postJson(url: string, body: unknown, headers: Record<string, string> = {}) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}: ${(await res.text()).slice(0, 300)}`);
+  return res.json();
+}
+
+// ---------- Embeddings ----------
+
+export type TipoEmbedding = 'documento' | 'consulta';
+
+export async function gerarEmbedding(
+  texto: string,
+  tipo: TipoEmbedding = 'documento',
+  opcoes: { sensivel?: boolean } = {}
+): Promise<{ vetor: number[]; motor: string; modelo: string }> {
+  const trecho = texto.slice(0, 8000);
+  let modelo = '';
+  const { resultado, motor } = await tentarEmOrdem('embedding', opcoes.sensivel ?? false, async (m) => {
+    if (!m.modelo_embedding) throw new Error('motor sem modelo_embedding');
+    modelo = m.modelo_embedding;
+    if (m.tipo === 'ollama') {
+      // Prefixos recomendados para o EmbeddingGemma; outros modelos aceitam sem problema.
+      const entrada = tipo === 'consulta' ? `task: search result | query: ${trecho}` : `title: none | text: ${trecho}`;
+      const data = await postJson(`${m.url}/api/embed`, { model: m.modelo_embedding, input: entrada });
+      return data.embeddings[0] as number[];
+    }
+    if (m.tipo === 'openai') {
+      const data = await postJson(
+        `${m.url}/embeddings`,
+        { model: m.modelo_embedding, input: trecho },
+        { Authorization: `Bearer ${chave(m)}` }
+      );
+      return data.data[0].embedding as number[];
+    }
+    const genai = new GoogleGenerativeAI(chave(m)).getGenerativeModel({ model: m.modelo_embedding });
+    const r = await genai.embedContent(trecho);
+    return r.embedding.values;
+  });
+  return { vetor: resultado, motor, modelo };
+}
+
+// ---------- Texto ----------
+
+export async function gerarTexto(
+  tarefa: Tarefa,
+  prompt: string,
+  opcoes: { sensivel?: boolean } = {}
+): Promise<{ texto: string; motor: string }> {
+  const { resultado, motor } = await tentarEmOrdem(tarefa, opcoes.sensivel ?? false, async (m) => {
+    if (!m.modelo_texto) throw new Error('motor sem modelo_texto');
+    if (m.tipo === 'ollama') {
+      const data = await postJson(`${m.url}/api/chat`, {
+        model: m.modelo_texto,
+        messages: [{ role: 'user', content: prompt }],
+        stream: false,
+        think: false,
+      });
+      return data.message.content as string;
+    }
+    if (m.tipo === 'openai') {
+      const data = await postJson(
+        `${m.url}/chat/completions`,
+        { model: m.modelo_texto, messages: [{ role: 'user', content: prompt }] },
+        { Authorization: `Bearer ${chave(m)}` }
+      );
+      return data.choices[0].message.content as string;
+    }
+    const genai = new GoogleGenerativeAI(chave(m)).getGenerativeModel({ model: m.modelo_texto });
+    return (await genai.generateContent(prompt)).response.text();
+  });
+  return { texto: resultado, motor };
+}

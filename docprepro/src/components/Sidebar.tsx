@@ -1,5 +1,8 @@
 import Link from 'next/link';
-import { LayoutDashboard, Image as ImageIcon, GitMerge, ListVideo, FileText, Presentation, DollarSign } from 'lucide-react';
+import { LayoutDashboard, Image as ImageIcon, GitMerge, FileText } from 'lucide-react';
+
+// Timeline, Transcriptions, Pitch Deck e Budget ainda são só maquete: as páginas
+// continuam no código, mas ficam fora do menu até terem dados reais (ver plano, fase 1).
 
 export default function Sidebar() {
   return (
@@ -11,10 +14,6 @@ export default function Sidebar() {
         <NavItem href="/dashboard" icon={<LayoutDashboard size={18} />} label="Dashboard" />
         <NavItem href="/canvas" icon={<ImageIcon size={18} />} label="Moodboard & Canvas" />
         <NavItem href="/graph" icon={<GitMerge size={18} />} label="Knowledge Graph" />
-        <NavItem href="/timeline" icon={<ListVideo size={18} />} label="Timeline" />
-        <NavItem href="/transcriptions" icon={<FileText size={18} />} label="Transcriptions" />
-        <NavItem href="/pitch-deck" icon={<Presentation size={18} />} label="Pitch Deck" />
-        <NavItem href="/budget" icon={<DollarSign size={18} />} label="Budget" />
         <NavItem href="/roadmap" icon={<FileText size={18} />} label="Roadmap" />
         <NavItem href="/docs" icon={<FileText size={18} />} label="Docs & RAG" />
       </nav>

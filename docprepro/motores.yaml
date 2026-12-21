@@ -1,0 +1,34 @@
+# Roteador de modelos do DocPrePro.
+#
+# "motores" descreve onde cada modelo roda. "tarefas" diz, para cada tarefa,
+# a ordem em que os motores são tentados: se o primeiro falhar ou estiver sem
+# cota, o próximo é usado.
+#
+# Regra fixa (não configurável): conteúdo marcado como sensível só roda em
+# motores com `local: true`. Entrevistas e dados pessoais nunca saem da máquina.
+
+motores:
+  local:
+    tipo: ollama
+    local: true
+    url: http://localhost:11434
+    modelo_texto: qwen3:8b # cabe nos 8 GB da RTX 4060; trocar após o gabarito
+    modelo_embedding: embeddinggemma
+
+  gemini:
+    tipo: gemini
+    local: false
+    chave_env: GEMINI_API_KEY
+    modelo_texto: gemini-3.5-flash # conferir o nome atual em ai.google.dev
+
+  groq:
+    tipo: openai # qualquer API compatível com OpenAI (Groq, OpenRouter...)
+    local: false
+    url: https://api.groq.com/openai/v1
+    chave_env: GROQ_API_KEY
+    modelo_texto: llama-3.3-70b-versatile
+
+tarefas:
+  # Embeddings precisam vir sempre do mesmo modelo, senão a comparação não vale.
+  embedding: [local]
+  resposta_rag: [local, gemini, groq]
