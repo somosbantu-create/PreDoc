@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import { randomUUID } from 'crypto';
 import matter from 'gray-matter';
-import { ensureProjectTree, getDocumentsDir } from './data-dir';
+import { ensureProjectTree, getDocumentsDir, gravarArquivo } from './data-dir';
 import { slugify } from './slugify';
 
 export type DocumentType = 'youtube' | 'web' | 'academic' | string;
@@ -46,7 +46,7 @@ export async function createDocument(projectSlug: string, input: DocumentInput):
   const { content, ...frontmatter } = doc;
   const fileContents = matter.stringify(content, frontmatter);
   const filePath = `${getDocumentsDir(projectSlug)}/${fileNameFor(doc)}`;
-  await fs.writeFile(filePath, fileContents, 'utf-8');
+  await gravarArquivo(filePath, fileContents);
 
   return doc;
 }

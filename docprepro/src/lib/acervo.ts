@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { getProjectDir } from './data-dir';
+import { getProjectRoot, PASTAS_MIDIA } from './data-dir';
 import { listDocuments } from './documents';
 import { listarFichas } from './fichas';
 import { createEdge, deleteEdge, listEdges, listNodes, type GraphEdge } from './graph';
@@ -71,33 +71,51 @@ const EXT: Record<string, { tipo: TipoItem; mime: string }> = {
   '.md': { tipo: 'texto', mime: 'text/markdown; charset=utf-8' },
 };
 
-export const pastaMidia = (projeto: string) => path.join(getProjectDir(projeto), 'midia');
+// As mídias ficam nas pastas 01 a 04 do projeto, na nuvem. O id de uma mídia é o
+// caminho relativo à pasta do projeto, como "02_captacao/20270110_engenho/A001.mp4".
+export const pastaMidia = (projeto: string) => getProjectRoot(projeto);
 
 export function infoArquivo(nome: string) {
   return EXT[path.extname(nome).toLowerCase()] ?? { tipo: 'arquivo' as TipoItem, mime: 'application/octet-stream' };
 }
 
-// Impede sair da pasta de mídias (../).
+// Só dentro das pastas de mídia do projeto (nada de ../ nem da pasta de dados).
 export function caminhoMidia(projeto: string, nome: string): string {
-  const base = pastaMidia(projeto);
+  const base = path.resolve(getProjectRoot(projeto));
   const alvo = path.resolve(base, nome);
-  if (!alvo.startsWith(path.resolve(base) + path.sep)) throw new Error('Nome de arquivo inválido');
+  const permitido = PASTAS_MIDIA.some((p) => alvo.startsWith(path.join(base, p) + path.sep));
+  if (!permitido) throw new Error('Arquivo fora das pastas de mídia do projeto');
   return alvo;
 }
 
+// Para onde vai um arquivo enviado pela ferramenta, conforme o tipo.
+export function pastaDestino(nome: string): string {
+  const t = infoArquivo(nome).tipo;
+  return t === 'video' || t === 'audio' ? '02_captacao' : '01_pesquisa';
+}
+
+// Pastas internas de programas de edição: muitos arquivos sem interesse para o acervo.
+const IGNORAR = /^(Adobe Premiere Pro Auto-Save|Auto-Save|Media Cache|Media Cache Files|Proxies?|Peak Files|Render Files|desktop\.ini)$/i;
+const LIMITE_MIDIAS = 3000;
+
 async function listarMidias(projeto: string) {
-  const base = pastaMidia(projeto);
-  await fs.mkdir(base, { recursive: true });
+  const base = getProjectRoot(projeto);
   const saida: { nome: string; tamanho: number }[] = [];
-  async function varrer(dir: string) {
-    for (const e of await fs.readdir(dir, { withFileTypes: true })) {
-      if (e.name.startsWith('.')) continue;
+  async function varrer(dir: string, profundidade: number) {
+    if (saida.length >= LIMITE_MIDIAS) return;
+    const entradas = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const e of entradas) {
+      if (e.name.startsWith('.') || e.name.startsWith('~') || IGNORAR.test(e.name)) continue;
       const p = path.join(dir, e.name);
-      if (e.isDirectory()) await varrer(p);
-      else saida.push({ nome: path.relative(base, p).split(path.sep).join('/'), tamanho: (await fs.stat(p)).size });
+      if (e.isDirectory()) {
+        if (profundidade < 4) await varrer(p, profundidade + 1);
+      } else {
+        const st = await fs.stat(p).catch(() => null);
+        if (st) saida.push({ nome: path.relative(base, p).split(path.sep).join('/'), tamanho: st.size });
+      }
     }
   }
-  await varrer(base);
+  for (const pasta of PASTAS_MIDIA) await varrer(path.join(base, pasta), 1);
   return saida;
 }
 
@@ -143,8 +161,8 @@ export async function montarAcervo(projeto: string) {
     ...midias.map((m) => ({
       id: `midia:${m.nome}`,
       tipo: infoArquivo(m.nome).tipo,
-      titulo: m.nome,
-      resumo: `${(m.tamanho / 1_048_576).toFixed(1)} MB`,
+      titulo: path.basename(m.nome),
+      resumo: `${path.dirname(m.nome)} · ${(m.tamanho / 1_048_576).toFixed(1)} MB`,
     })),
     ...execs.map((e) => ({
       id: `assistente:${e.id}`,

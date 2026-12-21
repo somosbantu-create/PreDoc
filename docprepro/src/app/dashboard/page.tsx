@@ -1,12 +1,15 @@
 'use client'
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import TopBar from '@/components/TopBar';
 import { useActiveProject } from '@/hooks/useActiveProject';
 import type { TarefaProjeto } from '@/lib/modelo';
 
 type Painel = {
+  pasta: string;
+  pastaDados: string;
+  conflitos: string[];
   ficha: { tema: string; pergunta: string; preenchida: number; total: number; prazoEntrega: string | null };
   fontes: number;
   pessoas: { total: number; autorizadas: number; prontasParaFilmar: number };
@@ -21,6 +24,13 @@ export default function PainelPage() {
   const { activeProject } = useActiveProject();
   const projeto = activeProject?.slug;
   const [p, setP] = useState<Painel | null>(null);
+  const dicaGuardada = useSyncExternalStore(
+    () => () => {},
+    () => localStorage.getItem('docprepro_dica_offline') === '1',
+    () => true // no servidor não mostra a dica, para não piscar
+  );
+  const [dicaFechada, setDicaFechada] = useState(false);
+  const dicaVista = dicaGuardada || dicaFechada;
 
   useEffect(() => {
     if (!projeto) return;
@@ -42,7 +52,7 @@ export default function PainelPage() {
         <div className="p-8 h-full bg-[#0e0e0e] text-[#e5e2e1]">
           <h2 className="text-xl mb-2">Comece um projeto</h2>
           <p className="text-sm text-[#b4b5b5]">
-            Use o seletor no topo da tela e escolha &quot;+ Novo projeto&quot;. Tudo fica numa pasta no seu computador.
+            Use o seletor no topo da tela e escolha &quot;+ Novo projeto&quot;. O projeto vira uma pasta no Drive, com os dados espelhados no computador.
           </p>
         </div>
       </>
@@ -71,6 +81,36 @@ export default function PainelPage() {
           {p?.ficha.prazoEntrega && <p className="text-xs font-mono text-[#7a7a7a] mt-2">Entrega prevista: {p.ficha.prazoEntrega}</p>}
         </div>
 
+        {p && p.conflitos.length > 0 && (
+          <div className="mb-6 max-w-3xl border border-[#ffb4ab] rounded p-4 text-sm">
+            <p className="text-[#ffb4ab] font-mono text-xs mb-2">CÓPIAS EM CONFLITO NO DRIVE</p>
+            <p className="mb-2">O Drive criou cópias porque o mesmo arquivo foi editado em dois lugares. Compare e apague a que sobrar:</p>
+            <ul className="font-mono text-xs text-[#b4b5b5]">
+              {p.conflitos.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {p && !dicaVista && (
+          <div className="mb-6 max-w-3xl border border-[#262626] rounded p-4 text-sm bg-[#131313]">
+            <p className="text-[#00d0fe] font-mono text-xs mb-2">ESPELHO LOCAL</p>
+            <p className="mb-1">
+              No Explorador de Arquivos, clique com o botão direito em <span className="font-mono">00_projeto</span> e escolha{' '}
+              <strong>Acesso off-line → Disponível off-line</strong>. Assim fichas e índices ficam no computador e as mídias seguem só na nuvem.
+            </p>
+            <p className="font-mono text-xs text-[#7a7a7a] break-all mb-2">{p.pastaDados}</p>
+            <button
+              onClick={() => {
+                localStorage.setItem('docprepro_dica_offline', '1');
+                setDicaFechada(true);
+              }}
+              className="text-xs font-mono text-[#00d0fe] hover:underline"
+            >
+              já fiz isso
+            </button>
+          </div>
+        )}
         {p && (
           <>
             <h3 className="text-[#ffb000] text-sm font-mono mb-3">PRÉ-PRODUÇÃO</h3>

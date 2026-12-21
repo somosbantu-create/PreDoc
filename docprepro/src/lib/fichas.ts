@@ -2,7 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import matter from 'gray-matter';
-import { getProjectDir } from './data-dir';
+import { getProjectDir, gravarArquivo } from './data-dir';
 import { slugify } from './slugify';
 import type { FichaEditavel, Locacao, Pessoa } from './modelo';
 
@@ -36,7 +36,7 @@ async function gravar(projeto: string, ficha: FichaEditavel) {
   const antigo = await arquivoDe(projeto, ficha.tipo, ficha.id);
   const { notas, ...frontmatter } = ficha;
   const novo = path.join(dir, nomeArquivo(ficha));
-  await fs.writeFile(novo, matter.stringify(notas || '', frontmatter), 'utf-8');
+  await gravarArquivo(novo, matter.stringify(notas || '', frontmatter));
   if (antigo && antigo !== novo) await fs.unlink(antigo);
 }
 

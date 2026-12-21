@@ -1,4 +1,18 @@
+import fs from 'fs/promises';
+import path from 'path';
 import { erro, ok } from '@/lib/api';
+import { getProjectDir, getProjectRoot } from '@/lib/data-dir';
+
+// O Drive cria cópias como "tarefas (1).json" quando dois lados editam ao mesmo tempo.
+async function procurarConflitos(dir: string, base = dir): Promise<string[]> {
+  const achados: string[] = [];
+  for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) achados.push(...(await procurarConflitos(p, base)));
+    else if (/ \(\d+\)\.[^.]+$|conflict/i.test(e.name)) achados.push(path.relative(base, p));
+  }
+  return achados;
+}
 import { listDocuments } from '@/lib/documents';
 import { listarFichas } from '@/lib/fichas';
 import { listarTarefas } from '@/lib/tarefas';
@@ -25,7 +39,11 @@ export async function GET(req: Request) {
     const hoje = new Date().toISOString().slice(0, 10);
     const abertas = tarefas.filter((t) => t.estado !== 'feito');
     const camposFicha = [ficha.tema, ficha.pergunta, ficha.abordagem, ficha.publico, ficha.formato];
+    const conflitos = await procurarConflitos(getProjectDir(projeto));
     return ok({
+      pasta: getProjectRoot(projeto),
+      pastaDados: getProjectDir(projeto),
+      conflitos,
       ficha: { tema: ficha.tema, pergunta: ficha.pergunta, preenchida: camposFicha.filter(Boolean).length, total: camposFicha.length, prazoEntrega: ficha.prazoEntrega },
       fontes: fontes.length,
       pessoas: {

@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import matter from 'gray-matter';
-import { getProjectDir } from './data-dir';
+import { getProjectDir, gravarArquivo } from './data-dir';
 import { buscarFontes } from './busca';
 import { gerarTexto } from './motores';
 import { verificarCitacoes } from './citacoes';
@@ -55,7 +55,7 @@ const dir = (projeto: string) => path.join(getProjectDir(projeto), 'assistentes'
 async function salvar(projeto: string, ex: Execucao) {
   await fs.mkdir(dir(projeto), { recursive: true });
   const { saida, ...meta } = ex;
-  await fs.writeFile(path.join(dir(projeto), `${ex.id}.md`), matter.stringify(saida, JSON.parse(JSON.stringify(meta))), 'utf-8');
+  await gravarArquivo(path.join(dir(projeto), `${ex.id}.md`), matter.stringify(saida, JSON.parse(JSON.stringify(meta))));
 }
 
 export async function listarExecucoes(projeto: string): Promise<Execucao[]> {

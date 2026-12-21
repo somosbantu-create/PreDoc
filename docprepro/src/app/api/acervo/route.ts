@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { erro, ok } from '@/lib/api';
-import { caminhoMidia, desligar, detalharItem, ligar, montarAcervo, pastaMidia, TIPOS_RELACAO } from '@/lib/acervo';
+import { caminhoMidia, desligar, detalharItem, ligar, montarAcervo, pastaDestino, pastaMidia, TIPOS_RELACAO } from '@/lib/acervo';
 import { createNode } from '@/lib/graph';
 
 // GET ?project=x        -> itens e relações (o grafo)
@@ -33,7 +33,8 @@ export async function POST(req: Request) {
       if (!projeto || !arquivos.length) return erro('project e arquivo são obrigatórios', 400);
       const nomes: string[] = [];
       for (const a of arquivos) {
-        const nome = path.basename(a.name).replace(/[<>:"|?*]/g, '_');
+        const arquivo = path.basename(a.name).replace(/[<>:"|?*]/g, '_');
+        const nome = `${pastaDestino(arquivo)}/${arquivo}`;
         const destino = caminhoMidia(projeto, nome);
         await fs.mkdir(path.dirname(destino), { recursive: true });
         await fs.writeFile(destino, Buffer.from(await a.arrayBuffer()));

@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import matter from 'gray-matter';
-import { getProjectDir } from './data-dir';
+import { getProjectDir, gravarArquivo } from './data-dir';
 import { listarFichas } from './fichas';
 import { listDocuments } from './documents';
 import { listarTarefas } from './tarefas';
@@ -58,8 +58,8 @@ export async function salvarSecoes(projeto: string, novas: Partial<Secoes>) {
   const texto = matter.stringify(corpo, { atualizadoEm });
   await fs.mkdir(historico(projeto), { recursive: true });
   // Cada gravação guarda uma versão, para comparar como a história mudou.
-  await fs.writeFile(path.join(historico(projeto), `${atualizadoEm.replace(/[:.]/g, '-')}.md`), texto, 'utf-8');
-  await fs.writeFile(arquivo(projeto), texto, 'utf-8');
+  await gravarArquivo(path.join(historico(projeto), `${atualizadoEm.replace(/[:.]/g, '-')}.md`), texto);
+  await gravarArquivo(arquivo(projeto), texto);
   return { secoes: juntas, atualizadoEm };
 }
 

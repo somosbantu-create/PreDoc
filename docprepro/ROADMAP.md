@@ -14,6 +14,16 @@ O backend deixou de usar Supabase (Postgres + pgvector) e passou a persistir tud
 hospedado, e formato legível/editável diretamente por qualquer agente de código apontado para a pasta
 do projeto. `supabase/migrations/` fica no repo como histórico, sem ser mais referenciada pelo app.
 
+## Armazenamento no Drive com espelho local (21/12/2026)
+Cada documentário é uma pasta em `DOCPREPRO_DATA_DIR` (hoje `H:\Meu Drive\Documentarios`, conta pessoal):
+`<AAAA>_<nome>/{00_projeto,01_pesquisa,02_captacao,03_montagem,04_saidas}`. Só `00_projeto` (fichas,
+fontes, tratamento, tarefas, grafo, índices) fica marcada como disponível off-line no Drive para computador;
+mídias ficam só na nuvem e o acervo as abre sob demanda. Projeto reconhecido pelo `00_projeto/PROJECT.yaml`
+(sem índice central, para evitar conflito de sincronização); `projetos.csv` na raiz só recebe linhas novas.
+Gravação atômica (temporário + renomear), aviso de cópias em conflito no Painel, dossiê com data invertida
+no nome e nota de índice no segundo cérebro (`DOCPREPRO_VAULT_DIR/1_Projects`). Backup dos dados: histórico
+de versões do Drive; `scripts/backup-projetos.ps1` vale só para a pasta antiga no C:.
+
 ## Fase 1: A Estrutura de Conhecimento (Core do Graph & Persistence)
 - [x] Schema de grafo local: `graph/nodes.json` e `graph/edges.json` por projeto (`src/lib/graph.ts`).
 - [x] Persistência do Canvas (Tldraw sincronizado via API com `canvas/canvas.json` por projeto).

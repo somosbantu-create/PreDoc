@@ -9,6 +9,8 @@ import {
   type TipoAssistente,
 } from '@/lib/assistentes';
 import { getProject } from '@/lib/projects';
+import path from 'path';
+import { getProjectDir, gravarArquivo } from '@/lib/data-dir';
 
 // GET ?project=x               -> execuções e descrição dos assistentes
 // GET ?project=x&formato=dossie -> dossiê em Markdown para baixar
@@ -20,6 +22,9 @@ export async function GET(req: Request) {
     if (sp.get('formato') === 'dossie') {
       const info = await getProject(projeto);
       const md = await montarDossie(projeto, info?.title ?? projeto);
+      // Uma cópia fica no projeto, com a data invertida no nome (regra do segundo cérebro).
+      const data = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      await gravarArquivo(path.join(getProjectDir(projeto), 'dossies', `${data}_dossie.md`), md);
       return new NextResponse(md, {
         headers: {
           'Content-Type': 'text/markdown; charset=utf-8',

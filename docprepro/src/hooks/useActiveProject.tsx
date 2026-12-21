@@ -39,7 +39,8 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   useEffect(() => {
-    if (!activeSlug && projects.length > 0) {
+    // Também cai no primeiro projeto quando o guardado não existe mais (ex.: a pasta de dados mudou).
+    if (projects.length > 0 && (!activeSlug || !projects.some((p) => p.slug === activeSlug))) {
       setActiveSlug(projects[0].slug);
     }
   }, [activeSlug, projects]);
