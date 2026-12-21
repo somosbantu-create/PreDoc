@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { adotarProjeto, createProject } from './projects';
 import { getCofreDir, registrarNoEstudio, sincronizarEstudio } from './cofre';
+import { getProjectRoot } from './data-dir';
 
 // Fila de pedidos de documentário deixados por agentes que não rodam nada no Windows.
 // Um pedido é um .json em AREAS/documentarios/_pedidos/ do cofre:
@@ -46,6 +47,12 @@ export async function processarPedidos(): Promise<string[]> {
         const opcoes = { cliente: pedido.cliente, nome: pedido.nome, prazo: pedido.prazo, tema: pedido.tema, pergunta: pedido.pergunta, briefing: pedido.briefing };
         let projeto;
         if (pedido.adotar) {
+          // A pasta pode ainda não existir (reorganização do estúdio por rodar): o pedido espera na fila.
+          const existe = await fs.stat(getProjectRoot(String(pedido.adotar))).then((x) => x.isDirectory(), () => false);
+          if (!existe) {
+            await fs.rename(origem, path.join(pasta, nome)).catch(() => null);
+            continue;
+          }
           projeto = await adotarProjeto(String(pedido.adotar), pedido.titulo, opcoes);
         } else {
           if (!pedido.titulo || typeof pedido.titulo !== 'string') throw new Error('pedido sem "titulo"');
