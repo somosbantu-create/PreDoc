@@ -39,3 +39,12 @@ do projeto. `supabase/migrations/` fica no repo como histórico, sem ser mais re
       de veredito ainda de pé, precisa virar avaliação real por LLM).
 - [ ] Generative Pitch Deck: O Pitch Deck consome clusters de nós do grafo para sugerir os slides de
       Contexto Histórico e Personagens de forma orgânica.
+
+## Plano 2026-12: assistente central de documentário
+O plano vigente (fases 0 a 4) e a crítica que o embasa ficam fora do repo, em Claude Docs.
+- [x] Fase 0: dependências, commit do pivot local, `motores.yaml` com Ollama local
+      (embeddinggemma + qwen3:8b) e fallback para APIs, Whisper na GPU, telas-maquete fora do menu,
+      backup da pasta de projetos em repositório privado (`scripts/backup-projetos.ps1`).
+- [ ] Gabarito: 20 trechos decupados à mão no primeiro projeto real, para escolher os modelos.
+- [ ] Fase 1: fichas com proveniência, quadro de tarefas (pessoas e assistentes) com linha do tempo,
+      lista e visualizadores.
