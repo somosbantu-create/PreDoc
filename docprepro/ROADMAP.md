@@ -65,6 +65,10 @@ O plano vigente (fases 0 a 4) e a crítica que o embasa ficam fora do repo, em C
   - [x] Prontidão de filmagem (aba em `/pre`): bloqueio sem termo de imagem e voz.
   - [x] Painel do projeto com números reais; fonte "nota ou texto colado"; menu em português.
   - [x] Motor local com `num_ctx` e limite de resposta (antes o Ollama cortava prompts em 4096 tokens).
+  - [x] Grafo e acervo (`/graph`, `src/lib/acervo.ts`): fontes, pessoas, locações, mídias da pasta
+        `midia/`, conceitos e resultados de assistentes num só grafo 3D ou lista; clique abre o
+        visualizador (texto, link, YouTube, imagem, áudio, vídeo com Range, PDF, fichas); relações
+        tipadas criadas e removidas no visualizador; envio de mídias.
   - [ ] Teste de modelos com gabarito de 10 perguntas; calendário; arrastar no quadro.
 - [ ] Fase 2 (produção): quadro com linha do tempo e calendário, cronograma, ordens do dia,
       checklists e autorizações, roteiros de entrevista, resumo diário.

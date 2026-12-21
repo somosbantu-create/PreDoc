@@ -16,7 +16,7 @@ export default function Sidebar() {
         <NavItem href="/pesquisa" icon={<Search size={18} />} label="Pesquisa" />
         <NavItem href="/tarefas" icon={<KanbanSquare size={18} />} label="Tarefas" />
         <NavItem href="/docs" icon={<FileText size={18} />} label="Fontes e busca" />
-        <NavItem href="/graph" icon={<GitMerge size={18} />} label="Grafo" />
+        <NavItem href="/graph" icon={<GitMerge size={18} />} label="Grafo e acervo" />
         <NavItem href="/canvas" icon={<ImageIcon size={18} />} label="Moodboard" />
       </nav>
     </div>
