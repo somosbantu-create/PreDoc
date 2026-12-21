@@ -24,6 +24,13 @@ motores:
     chave_env: GEMINI_API_KEY
     modelo_texto: gemini-3.5-flash # conferir o nome atual em ai.google.dev
 
+  nvidia:
+    tipo: openai # API gratuita do build.nvidia.com (cerca de 40 pedidos por minuto)
+    local: false
+    url: https://integrate.api.nvidia.com/v1
+    chave_env: NVIDIA_API_KEY
+    modelo_texto: meta/llama-3.3-70b-instruct # conferir no catálogo do build.nvidia.com
+
   groq:
     tipo: openai # qualquer API compatível com OpenAI (Groq, OpenRouter...)
     local: false
@@ -32,12 +39,14 @@ motores:
     modelo_texto: llama-3.3-70b-versatile
 
 tarefas:
+  # Desde 21/12/2026 o Vini prefere cotas de assinatura e APIs com tokens grátis; o motor local
+  # fica como reserva e para o que é sensível. Sem chave no .env, o motor é pulado e o próximo é tentado.
   # Embeddings precisam vir sempre do mesmo modelo, senão a comparação não vale.
   embedding: [local]
-  resposta_rag: [local, gemini, groq]
+  resposta_rag: [nvidia, gemini, groq, local]
   # O tratamento cita pessoas e locações: roda sempre como sensível (só local).
   rascunho_tratamento: [local]
   # Assistentes da pré-produção. Fontes marcadas como sensíveis forçam o motor local.
-  pesquisador: [local, gemini, groq]
-  checador: [local, gemini, groq]
+  pesquisador: [nvidia, gemini, groq, local]
+  checador: [nvidia, gemini, groq, local]
   provocador: [local] # lê pessoas e tratamento
