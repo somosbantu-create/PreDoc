@@ -13,6 +13,7 @@ export default function DocsPage() {
   const [notaTitulo, setNotaTitulo] = useState('');
   const [notaTexto, setNotaTexto] = useState('');
   const [notaSensivel, setNotaSensivel] = useState(false);
+  const [pdf, setPdf] = useState<File | null>(null);
 
   const [prompt, setPrompt] = useState('');
   const [template, setTemplate] = useState('roteiro');
@@ -39,15 +40,33 @@ export default function DocsPage() {
           ? { project: activeProject.slug, titulo: notaTitulo, texto: notaTexto, source_url: url, sensivel: notaSensivel }
           : { project: activeProject.slug, url };
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      let res: Response;
+      if (sourceType === 'pdf') {
+        if (!pdf) {
+          setStatus('Escolha o arquivo PDF.');
+          return;
+        }
+        const form = new FormData();
+        form.set('project', activeProject.slug);
+        form.set('arquivo', pdf);
+        form.set('sensivel', String(notaSensivel));
+        res = await fetch('/api/pdf', { method: 'POST', body: form });
+      } else {
+        res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      }
       const data = await res.json();
 
       if (data.success) {
-        setStatus(`Salvo: ${data.document?.title || data.documents?.length + ' artigos'}`);
+        setStatus(
+          data.paginas
+            ? `Salvo: ${data.document.title} (${data.paginas} páginas). A busca por trechos fica pronta em instantes; livros levam alguns minutos.`
+            : `Salvo: ${data.document?.title || data.documents?.length + ' artigos'}`
+        );
+        setPdf(null);
         setUrl('');
         setNotaTitulo('');
         setNotaTexto('');
@@ -129,7 +148,8 @@ export default function DocsPage() {
                  <option value="youtube">YouTube (Transcrição)</option>
                  <option value="web">Web Scraping (Artigos/Notícias)</option>
                  <option value="academic">Acadêmico (arXiv search)</option>
-                 <option value="nota">Nota ou texto colado (campo, livro, PDF)</option>
+                 <option value="nota">Nota ou texto colado (campo, livro, transcrição)</option>
+                 <option value="pdf">Arquivo PDF (livro, artigo, edital)</option>
                </select>
              </div>
 
@@ -160,6 +180,26 @@ export default function DocsPage() {
                </>
              )}
 
+             {sourceType === 'pdf' && (
+               <>
+                 <div>
+                   <label className="text-xs text-[#b4b5b5] font-mono block mb-1">ARQUIVO PDF</label>
+                   <input
+                     type="file"
+                     accept="application/pdf,.pdf"
+                     onChange={(e) => setPdf(e.target.files?.[0] ?? null)}
+                     className="w-full text-xs text-[#b4b5b5] file:mr-3 file:rounded file:border-0 file:bg-[#262626] file:px-3 file:py-2 file:text-[#e5e2e1]"
+                   />
+                   <p className="text-xs text-[#7a7a7a] mt-1">O arquivo vai para a pasta 0_DOC do projeto e o texto vira fonte pesquisável.</p>
+                 </div>
+                 <label className="flex items-center gap-2 text-xs text-[#b4b5b5]">
+                   <input type="checkbox" checked={notaSensivel} onChange={(e) => setNotaSensivel(e.target.checked)} />
+                   Conteúdo sensível (só motores locais)
+                 </label>
+               </>
+             )}
+
+             {sourceType !== 'pdf' && (
              <div>
                <label className="text-xs text-[#b4b5b5] font-mono block mb-1">
                  {sourceType === 'academic' ? 'TERMO DE BUSCA' : sourceType === 'nota' ? 'ORIGEM (opcional: link ou referência)' : 'URL DA FONTE'}
@@ -172,6 +212,7 @@ export default function DocsPage() {
                  className="w-full bg-[#1a1a1a] border border-[#262626] rounded text-sm p-2 text-[#e5e2e1] focus:border-[#ffb000] focus:outline-none"
                />
              </div>
+             )}
 
              <button type="submit" disabled={!activeProject} className="w-full bg-[#ffb000] text-[#0d0d0d] font-semibold py-2 rounded text-sm transition-colors hover:bg-[#ffba43] disabled:opacity-40">
                Coletar e Salvar (AutoLink)

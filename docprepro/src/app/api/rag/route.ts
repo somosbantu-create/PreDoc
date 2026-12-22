@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
 import { listDocuments } from '@/lib/documents';
 import { listNodes } from '@/lib/graph';
-import { getAllEmbeddings } from '@/lib/embeddings-store';
-import { embedText, generateAnswer } from '@/lib/embeddings';
-import { cosineSimilarity } from '@/lib/similarity';
+import { buscarFontes } from '@/lib/busca';
+import { generateAnswer } from '@/lib/embeddings';
 import { verificarCitacoes } from '@/lib/citacoes';
 
 const TOP_K = 5;
@@ -32,15 +31,8 @@ export async function POST(req: Request) {
 }
 
 async function handleRealRag(project: string, query: string) {
-  const [documents, embeddings] = await Promise.all([listDocuments(project), getAllEmbeddings(project)]);
-
-  const queryEmbedding = await embedText(query, 'RETRIEVAL_QUERY');
-
-  const ranked = documents
-    .filter((doc) => embeddings[doc.id])
-    .map((doc) => ({ doc, similarity: cosineSimilarity(queryEmbedding, embeddings[doc.id]) }))
-    .sort((a, b) => b.similarity - a.similarity)
-    .slice(0, TOP_K);
+  // Busca por trechos: cada fonte entra com os pedaços que respondem à pergunta, não com o começo dela.
+  const ranked = (await buscarFontes(project, query, TOP_K, 3)).map((a) => ({ doc: a.doc, similarity: a.similaridade, trecho: a.trecho }));
 
   if (ranked.length === 0) {
     return NextResponse.json({
@@ -51,7 +43,7 @@ async function handleRealRag(project: string, query: string) {
   }
 
   const contextBlock = ranked
-    .map(({ doc, similarity }, i) => `[Fonte ${i + 1}] "${doc.title}" (similaridade: ${similarity.toFixed(2)})\n${doc.content.slice(0, 4000)}`)
+    .map(({ doc, similarity, trecho }, i) => `[Fonte ${i + 1}] "${doc.title}" (similaridade: ${similarity.toFixed(2)})\n${trecho}`)
     .join('\n\n---\n\n');
 
   const prompt = `Você é um assistente de pesquisa para pré-produção de documentário. Responda à pergunta do usuário estritamente com base nas fontes abaixo. Sempre que usar uma informação, cite a fonte pelo número com um trecho copiado literalmente dela, assim: [Fonte 1: "trecho exato"]. Não invente fontes nem trechos. Se as fontes não tiverem a resposta, diga isso claramente.
@@ -67,7 +59,7 @@ RESPOSTA (com citações):`;
   // Conferência por código: a fonte citada existe e o trecho está mesmo no texto enviado ao modelo.
   const verificacao = verificarCitacoes(
     answer,
-    ranked.map(({ doc }) => ({ titulo: doc.title, texto: doc.content.slice(0, 4000) }))
+    ranked.map(({ doc, trecho }) => ({ titulo: doc.title, texto: trecho }))
   );
 
   return NextResponse.json({

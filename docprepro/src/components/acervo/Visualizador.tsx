@@ -216,6 +216,7 @@ function Conteudo({ d }: { d: Detalhe }) {
       return (
         <>
           <iframe src={d.arquivo} className="w-full h-[480px] rounded border border-[#262626] bg-white" title={d.titulo} />
+          <LerPdf d={d} />
           <Caminho d={d} />
         </>
       );
@@ -306,6 +307,31 @@ function Fonte({ d }: { d: Detalhe }) {
       <div className="text-sm whitespace-pre-wrap leading-relaxed max-h-[60vh] overflow-y-auto border border-[#262626] rounded p-3 bg-[#0e0e0e]">
         {d.texto}
       </div>
+    </div>
+  );
+}
+
+// Transforma o PDF da pasta em fonte pesquisável (texto por página, busca e assistentes).
+function LerPdf({ d }: { d: Detalhe }) {
+  const [estado, setEstado] = useState('');
+  const ler = async () => {
+    setEstado('Lendo o PDF...');
+    const q = new URLSearchParams(String(d.arquivo).split('?')[1]);
+    const r = await fetch('/api/pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: q.get('project'), nome: q.get('nome') }),
+    }).then((x) => x.json());
+    setEstado(
+      !r.success ? `Erro: ${r.error}` : r.jaExistia ? 'Este PDF já está nas fontes.' : `Virou fonte: ${r.paginas} páginas lidas.`
+    );
+  };
+  return (
+    <div className="flex items-center gap-3">
+      <button onClick={ler} className="text-xs font-mono border border-[#262626] rounded px-2 py-1 hover:border-[#ffb000]">
+        Ler como fonte
+      </button>
+      {estado && <span className="text-xs font-mono text-[#00d0fe]">{estado}</span>}
     </div>
   );
 }

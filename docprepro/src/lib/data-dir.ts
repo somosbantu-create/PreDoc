@@ -93,11 +93,21 @@ export async function gravarArquivo(filePath: string, conteudo: string | Buffer)
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const tmp = path.join(path.dirname(filePath), `.~${path.basename(filePath)}.${randomUUID().slice(0, 8)}.tmp`);
   await fs.writeFile(tmp, conteudo, typeof conteudo === 'string' ? 'utf-8' : undefined);
-  try {
-    await fs.rename(tmp, filePath);
-  } catch (e) {
-    await fs.unlink(tmp).catch(() => null);
-    throw e;
+  // No Windows, o Drive, o antivírus ou outro leitor podem segurar o arquivo por um instante,
+  // e a troca falha com EPERM ou EBUSY. Tenta de novo algumas vezes antes de desistir.
+  for (let tentativa = 0; ; tentativa++) {
+    try {
+      await fs.rename(tmp, filePath);
+      return;
+    } catch (e) {
+      const codigo = (e as NodeJS.ErrnoException).code ?? '';
+      if (tentativa < 8 && ['EPERM', 'EBUSY', 'EACCES'].includes(codigo)) {
+        await new Promise((r) => setTimeout(r, 40 * 2 ** tentativa));
+        continue;
+      }
+      await fs.unlink(tmp).catch(() => null);
+      throw e;
+    }
   }
 }
 
