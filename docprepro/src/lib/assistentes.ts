@@ -102,7 +102,7 @@ export async function prepararAssistente(projeto: string, tipo: TipoAssistente, 
   if (tipo === 'pesquisador' || tipo === 'checador') {
     if (!entrada.trim()) throw new Error(tipo === 'pesquisador' ? 'Escreva a pergunta.' : 'Escreva a afirmação.');
     const achados = await buscarFontes(projeto, entrada, 4);
-    if (!achados.length) throw new Error('O projeto ainda não tem fontes. Colete fontes em Fontes.');
+    if (!achados.length) throw new Error('Nenhuma fonte do projeto fala disso. Tente outras palavras ou colete mais fontes em Fontes.');
     fontes = achados.map(({ doc, trecho }) => ({ titulo: doc.title, texto: trecho, url: doc.source_url ?? null }));
     sensivel = achados.some(({ doc }) => doc.metadata?.sensivel === true);
 

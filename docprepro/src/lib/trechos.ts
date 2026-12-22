@@ -3,6 +3,7 @@ import path from 'path';
 import { getProjectDir, readJsonFile, writeJsonFile } from './data-dir';
 import { listDocuments, type Document } from './documents';
 import { embedText } from './embeddings';
+import { temMotor } from './motores';
 import { getEmbedding } from './embeddings-store';
 import { autoLinkDocument } from './autolink';
 
@@ -48,6 +49,8 @@ export function indexarPendentes(projeto: string): Promise<{ docs: Document[]; i
 }
 
 async function indexar(projeto: string) {
+  // Sem motor de embedding configurado, não há o que indexar: a busca segue por palavras.
+  if (!(await temMotor('embedding'))) return { docs: await listDocuments(projeto), indice: {} as Indice };
   const [docs, indice] = await Promise.all([listDocuments(projeto), readJsonFile<Indice>(arquivo(projeto), {})]);
   let mudou = false;
   const vivos = new Set(docs.map((d) => d.id));

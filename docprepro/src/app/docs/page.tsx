@@ -63,7 +63,7 @@ export default function DocsPage() {
       if (data.success) {
         const semBusca =
           data.indexada === false
-            ? ' O motor de busca está desligado: a fonte foi salva e entra na busca sozinha quando ele voltar.'
+            ? ' Ela já aparece na busca por palavras.'
             : '';
         setStatus(
           (data.paginas

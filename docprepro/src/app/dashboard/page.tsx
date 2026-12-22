@@ -83,23 +83,18 @@ export default function PainelPage() {
         </div>
 
         {p?.motores && (!p.motores.buscaPronta || !p.motores.textoPronto) && (
-          <div className="mb-6 max-w-3xl border border-[#ffb4ab] rounded p-4 text-sm">
-            <p className="text-[#ffb4ab] font-mono text-xs mb-2">
-              {!p.motores.buscaPronta ? 'BUSCA E SUGESTÕES PARADAS' : 'ASSISTENTES PARADOS'}
-            </p>
-            <p className="mb-2">
-              {!p.motores.buscaPronta
-                ? 'Nenhum motor de busca está de pé. Dá para coletar fontes e escrever normalmente; a busca, as relações sugeridas e os assistentes voltam sozinhos quando o motor voltar.'
-                : 'Nenhum motor de texto está de pé. A busca funciona, mas os assistentes da interface não respondem. Pela conversa do Claude Code eles seguem funcionando.'}
-            </p>
-            <ul className="font-mono text-xs text-[#b4b5b5]">
-              {p.motores.motores
-                .filter((m) => !m.pronto)
-                .map((m) => (
-                  <li key={m.nome}>
-                    {m.nome}: {m.motivo}
-                  </li>
-                ))}
+          <div className="mb-6 max-w-3xl border border-[#262626] rounded p-4 text-sm bg-[#131313]">
+            <p className="text-[#ffb000] font-mono text-xs mb-2">COMO A FERRAMENTA ESTÁ RODANDO</p>
+            <ul className="space-y-1 text-[#b4b5b5]">
+              {!p.motores.buscaPronta && (
+                <li>A busca está no modo por palavras. Ela acha o que você escreve, mas não sinônimos, e as relações sugeridas entre fontes ficam pausadas.</li>
+              )}
+              {!p.motores.textoPronto && (
+                <li>
+                  Os assistentes rodam pela conversa do Claude Code: peça lá, por exemplo, “rode o Checador no projeto com esta afirmação”. Com uma chave de API no
+                  .env, eles voltam a responder aqui na tela.
+                </li>
+              )}
             </ul>
           </div>
         )}

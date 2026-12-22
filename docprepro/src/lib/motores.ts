@@ -127,11 +127,22 @@ export async function gerarEmbedding(
 
 // ---------- Texto ----------
 
+export class SemMotor extends Error {}
+
 export async function gerarTexto(
   tarefa: Tarefa,
   prompt: string,
   opcoes: { sensivel?: boolean } = {}
 ): Promise<{ texto: string; motor: string }> {
+  const sensivel = opcoes.sensivel ?? false;
+  const prontos = ((await loadConfig()).tarefas[tarefa] ?? [])
+    .map((n) => cache!.config.motores[n])
+    .filter((m) => m && (!sensivel || m.local) && (m.tipo === 'ollama' || Boolean(process.env[m.chave_env])));
+  if (!prontos.length) {
+    throw new SemMotor(
+      'Nenhum motor de texto está ligado para esta tarefa. Peça pela conversa do Claude Code (por exemplo: "rode o Checador no projeto"), ou cole uma chave de API no .env.'
+    );
+  }
   const { resultado, motor } = await tentarEmOrdem(tarefa, opcoes.sensivel ?? false, async (m) => {
     if (!m.modelo_texto) throw new Error('motor sem modelo_texto');
     if (m.tipo === 'ollama') {
@@ -191,4 +202,9 @@ export async function estadoDosMotores(): Promise<{ motores: EstadoMotor[]; busc
   );
   const pronto = (tarefa: Tarefa) => (config.tarefas[tarefa] ?? []).some((n) => motores.find((x) => x.nome === n)?.pronto);
   return { motores, buscaPronta: pronto('embedding'), textoPronto: pronto('checador') };
+}
+
+// Há algum motor configurado para a tarefa? (não testa se está de pé)
+export async function temMotor(tarefa: Tarefa): Promise<boolean> {
+  return ((await loadConfig()).tarefas[tarefa] ?? []).length > 0;
 }

@@ -3,6 +3,7 @@ import { listDocuments } from '@/lib/documents';
 import { listNodes } from '@/lib/graph';
 import { buscarFontes } from '@/lib/busca';
 import { generateAnswer } from '@/lib/embeddings';
+import { SemMotor } from '@/lib/motores';
 import { verificarCitacoes } from '@/lib/citacoes';
 
 const TOP_K = 5;
@@ -37,7 +38,7 @@ async function handleRealRag(project: string, query: string) {
   if (ranked.length === 0) {
     return NextResponse.json({
       success: true,
-      answer: 'Nenhum documento encontrado neste projeto ainda. Ingira fontes em /docs antes de perguntar.',
+      answer: 'Nenhuma fonte do projeto fala disso. Tente outras palavras ou colete mais fontes.',
       sources: [],
     });
   }
@@ -55,7 +56,20 @@ PERGUNTA: ${query}
 
 RESPOSTA (com citações):`;
 
-  const answer = await generateAnswer(prompt);
+  let answer: string;
+  try {
+    answer = await generateAnswer(prompt);
+  } catch (e) {
+    if (!(e instanceof SemMotor)) throw e;
+    // Sem motor de texto: entrega os trechos achados, que é o que a pessoa precisa para seguir.
+    return NextResponse.json({
+      success: true,
+      answer:
+        'Trechos encontrados nas fontes (sem motor de texto ligado, a resposta escrita sai pela conversa do Claude Code):\n\n' +
+        ranked.map(({ doc, trecho }, i) => `[Fonte ${i + 1}] ${doc.title}\n${trecho}`).join('\n\n'),
+      sources: ranked.map(({ doc, similarity }) => ({ title: doc.title, source_url: doc.source_url, similarity: Number(similarity.toFixed(4)) })),
+    });
+  }
   // Conferência por código: a fonte citada existe e o trecho está mesmo no texto enviado ao modelo.
   const verificacao = verificarCitacoes(
     answer,

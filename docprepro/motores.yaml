@@ -8,15 +8,17 @@
 # motores com `local: true`. Entrevistas e dados pessoais nunca saem da máquina.
 
 motores:
-  local:
-    tipo: ollama
-    local: true
-    url: http://localhost:11434
-    modelo_texto: qwen3:8b # cabe nos 8 GB da RTX 4060; trocar após o gabarito
-    modelo_embedding: embeddinggemma
-    contexto: 6144 # tokens; 6k cabe com folga nos 8 GB junto do modelo de embedding
-    max_resposta: 1200
-    tempo_limite_s: 300
+  # Ollama fora do fluxo desde 22/12/2026, a pedido do Vini. Para voltar: tirar o # deste bloco
+  # e recolocar `local` nas listas de tarefas lá embaixo.
+  # local:
+  #   tipo: ollama
+  #   local: true
+  #   url: http://localhost:11434
+  #   modelo_texto: qwen3:8b # cabe nos 8 GB da RTX 4060; trocar após o gabarito
+  #   modelo_embedding: embeddinggemma
+  #   contexto: 6144 # tokens; 6k cabe com folga nos 8 GB junto do modelo de embedding
+  #   max_resposta: 1200
+  #   tempo_limite_s: 300
 
   gemini:
     tipo: gemini
@@ -39,14 +41,14 @@ motores:
     modelo_texto: llama-3.3-70b-versatile
 
 tarefas:
-  # Desde 21/12/2026 o Vini prefere cotas de assinatura e APIs com tokens grátis; o motor local
-  # fica como reserva e para o que é sensível. Sem chave no .env, o motor é pulado e o próximo é tentado.
-  # Embeddings precisam vir sempre do mesmo modelo, senão a comparação não vale.
-  embedding: [local]
-  resposta_rag: [nvidia, gemini, groq, local]
-  # O tratamento cita pessoas e locações: roda sempre como sensível (só local).
-  rascunho_tratamento: [local]
-  # Assistentes da pré-produção. Fontes marcadas como sensíveis forçam o motor local.
-  pesquisador: [nvidia, gemini, groq, local]
-  checador: [nvidia, gemini, groq, local]
-  provocador: [local] # lê pessoas e tratamento
+  # Desde 22/12/2026 o Ollama está fora do fluxo. Sem chave de API no .env, os assistentes rodam pela
+  # conversa do Claude Code (npm run assistente) e a busca funciona por palavras.
+  # Embeddings precisam vir sempre do mesmo modelo, senão a comparação não vale. Lista vazia = busca por palavras.
+  embedding: []
+  resposta_rag: [nvidia, gemini, groq]
+  # Tratamento e Provocador leem pessoas e locações (sensível): só rodam em motor local.
+  # Sem motor local, rodam pela conversa do Claude Code.
+  rascunho_tratamento: []
+  pesquisador: [nvidia, gemini, groq]
+  checador: [nvidia, gemini, groq]
+  provocador: []
