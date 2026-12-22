@@ -20,6 +20,7 @@ import { lerSecoes, SECOES_ESCRITAS } from '@/lib/tratamento';
 import { lerFichaProjeto } from '@/lib/projeto-ficha';
 import { listarExecucoes } from '@/lib/assistentes';
 import { listEdges } from '@/lib/graph';
+import { estadoDosMotores } from '@/lib/motores';
 import { bloqueioDeFilmagem, type Pessoa } from '@/lib/modelo';
 
 export async function GET(req: Request) {
@@ -39,11 +40,12 @@ export async function GET(req: Request) {
     const hoje = new Date().toISOString().slice(0, 10);
     const abertas = tarefas.filter((t) => t.estado !== 'feito');
     const camposFicha = [ficha.tema, ficha.pergunta, ficha.abordagem, ficha.publico, ficha.formato];
-    const conflitos = await procurarConflitos(getProjectDir(projeto));
+    const [conflitos, motores] = await Promise.all([procurarConflitos(getProjectDir(projeto)), estadoDosMotores()]);
     return ok({
       pasta: getProjectRoot(projeto),
       pastaDados: getProjectDir(projeto),
       conflitos,
+      motores,
       ficha: { tema: ficha.tema, pergunta: ficha.pergunta, preenchida: camposFicha.filter(Boolean).length, total: camposFicha.length, prazoEntrega: ficha.prazoEntrega },
       fontes: fontes.length,
       pessoas: {

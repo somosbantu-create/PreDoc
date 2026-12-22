@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { erro, ok } from '@/lib/api';
-import { caminhoMidia, desligar, detalharItem, ligar, montarAcervo, pastaDestino, pastaMidia, TIPOS_RELACAO } from '@/lib/acervo';
+import { caminhoMidia, desligar, detalharItem, ligar, montarAcervo, pastaDestino, pastaMidia, removerFonte, TIPOS_RELACAO } from '@/lib/acervo';
 import { createNode } from '@/lib/graph';
 
 // GET ?project=x        -> itens e relações (o grafo)
@@ -62,8 +62,12 @@ export async function DELETE(req: Request) {
   try {
     const sp = new URL(req.url).searchParams;
     const projeto = sp.get('project');
+    const fonte = sp.get('fonte');
+    if (projeto && fonte) {
+      return (await removerFonte(projeto, fonte)) ? ok({}) : erro('Fonte não encontrada', 404);
+    }
     const id = sp.get('relacao');
-    if (!projeto || !id) return erro('project e relacao são obrigatórios', 400);
+    if (!projeto || !id) return erro('project e relacao ou fonte são obrigatórios', 400);
     await desligar(projeto, id);
     return ok({});
   } catch (e) {

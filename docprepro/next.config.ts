@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Permite subir uma segunda cópia para testes (outra porta, outra pasta de dados) sem derrubar a principal.
+  distDir: process.env.DOCPREPRO_DIST || '.next',
 };
 
 export default nextConfig;

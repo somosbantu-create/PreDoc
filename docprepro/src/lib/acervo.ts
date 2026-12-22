@@ -1,9 +1,10 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { DESTINO_POR_TIPO, getProjectDir, getProjectRoot, PASTAS_MIDIA } from './data-dir';
-import { listDocuments } from './documents';
+import { listDocuments, removerDocumento } from './documents';
 import { listarFichas } from './fichas';
-import { createEdge, deleteEdge, listEdges, listNodes, type GraphEdge } from './graph';
+import { createEdge, deleteEdge, deleteNode, listEdges, listNodes, type GraphEdge } from './graph';
+import { removeEmbedding } from './embeddings-store';
 import { listarExecucoes } from './assistentes';
 import { ROTULO_ESTADO, type Locacao, type Pessoa } from './modelo';
 
@@ -280,4 +281,17 @@ export async function ligar(projeto: string, origem: string, destino: string, ti
 
 export async function desligar(projeto: string, id: string) {
   await deleteEdge(projeto, id);
+}
+
+// Tira uma fonte: a ficha vai para .trash/, e saem junto o nó, as relações e o vetor dela.
+export async function removerFonte(projeto: string, id: string): Promise<boolean> {
+  if (!(await removerDocumento(projeto, id))) return false;
+  for (const n of await listNodes(projeto)) {
+    if (n.metadata?.document_id === id) await deleteNode(projeto, n.id);
+  }
+  for (const e of await listEdges(projeto)) {
+    if (e.source_id === id || e.target_id === id) await deleteEdge(projeto, e.id);
+  }
+  await removeEmbedding(projeto, id);
+  return true;
 }

@@ -1,6 +1,6 @@
 import path from 'path';
 import { randomUUID } from 'crypto';
-import { getProjectDir, readJsonFile, writeJsonFile } from './data-dir';
+import { comTrava, getProjectDir, readJsonFile, writeJsonFile } from './data-dir';
 import { sincronizarEstudioEmSegundoPlano } from './cofre';
 import type { TarefaProjeto } from './modelo';
 
@@ -14,23 +14,25 @@ export async function criarTarefa(
   projeto: string,
   dados: Partial<TarefaProjeto> & { titulo: string }
 ): Promise<TarefaProjeto> {
-  const tarefas = await listarTarefas(projeto);
-  const nova: TarefaProjeto = {
-    id: randomUUID(),
-    titulo: dados.titulo.trim(),
-    etapa: dados.etapa ?? 'pre',
-    responsavel: dados.responsavel ?? null,
-    estado: dados.estado ?? 'a_fazer',
-    inicio: dados.inicio ?? null,
-    prazo: dados.prazo ?? null,
-    fichas: dados.fichas ?? [],
-    bloqueio: dados.bloqueio ?? null,
-    criadoEm: new Date().toISOString(),
-  };
-  tarefas.push(nova);
-  await writeJsonFile(arquivo(projeto), tarefas);
-  sincronizarEstudioEmSegundoPlano(projeto);
-  return nova;
+  return comTrava(`tarefas:${projeto}`, async () => {
+    const tarefas = await listarTarefas(projeto);
+    const nova: TarefaProjeto = {
+      id: randomUUID(),
+      titulo: dados.titulo.trim(),
+      etapa: dados.etapa ?? 'pre',
+      responsavel: dados.responsavel ?? null,
+      estado: dados.estado ?? 'a_fazer',
+      inicio: dados.inicio ?? null,
+      prazo: dados.prazo ?? null,
+      fichas: dados.fichas ?? [],
+      bloqueio: dados.bloqueio ?? null,
+      criadoEm: new Date().toISOString(),
+    };
+    tarefas.push(nova);
+    await writeJsonFile(arquivo(projeto), tarefas);
+    sincronizarEstudioEmSegundoPlano(projeto);
+    return nova;
+  });
 }
 
 export async function atualizarTarefa(
@@ -38,23 +40,27 @@ export async function atualizarTarefa(
   id: string,
   patch: Partial<TarefaProjeto>
 ): Promise<TarefaProjeto | null> {
-  const tarefas = await listarTarefas(projeto);
-  const i = tarefas.findIndex((t) => t.id === id);
-  if (i === -1) return null;
-  const { id: _id, criadoEm: _c, ...resto } = patch;
-  tarefas[i] = { ...tarefas[i], ...resto };
-  await writeJsonFile(arquivo(projeto), tarefas);
-  sincronizarEstudioEmSegundoPlano(projeto);
-  return tarefas[i];
+  return comTrava(`tarefas:${projeto}`, async () => {
+    const tarefas = await listarTarefas(projeto);
+    const i = tarefas.findIndex((t) => t.id === id);
+    if (i === -1) return null;
+    const { id: _id, criadoEm: _c, ...resto } = patch;
+    tarefas[i] = { ...tarefas[i], ...resto };
+    await writeJsonFile(arquivo(projeto), tarefas);
+    sincronizarEstudioEmSegundoPlano(projeto);
+    return tarefas[i];
+  });
 }
 
 export async function apagarTarefa(projeto: string, id: string): Promise<boolean> {
-  const tarefas = await listarTarefas(projeto);
-  const restantes = tarefas.filter((t) => t.id !== id);
-  if (restantes.length === tarefas.length) return false;
-  await writeJsonFile(arquivo(projeto), restantes);
-  sincronizarEstudioEmSegundoPlano(projeto);
-  return true;
+  return comTrava(`tarefas:${projeto}`, async () => {
+    const tarefas = await listarTarefas(projeto);
+    const restantes = tarefas.filter((t) => t.id !== id);
+    if (restantes.length === tarefas.length) return false;
+    await writeJsonFile(arquivo(projeto), restantes);
+    sincronizarEstudioEmSegundoPlano(projeto);
+    return true;
+  });
 }
 
 // Lista-modelo da pré-produção de um documentário, para não começar do zero.

@@ -13,7 +13,7 @@ type TipoRelacao = { id: string; nome: string };
 type Detalhe = Record<string, any> & { tipo: string; titulo: string };
 
 export const COR_TIPO: Record<string, string> = {
-  texto: '#c6c6c7',
+  texto: '#e8c170',
   link: '#8ab4f8',
   video_online: '#ff6b6b',
   pessoa: '#ffb000',
@@ -102,6 +102,15 @@ export default function Visualizador({
     await fetch(`/api/acervo?project=${encodeURIComponent(projeto)}&relacao=${id}`, { method: 'DELETE' });
     aoMudar();
   };
+  const tirarFonte = async () => {
+    if (!confirm(`Tirar "${item.titulo}" das fontes do projeto? A ficha vai para a pasta .trash e pode ser recuperada.`)) return;
+    const r = await fetch(`/api/acervo?project=${encodeURIComponent(projeto)}&fonte=${encodeURIComponent(item.id)}`, {
+      method: 'DELETE',
+    }).then((x) => x.json());
+    if (!r.success) return setErro(r.error);
+    aoFechar();
+    aoMudar();
+  };
   const aprovar = async (id: string) => {
     await fetch('/api/relacoes', {
       method: 'POST',
@@ -130,6 +139,11 @@ export default function Visualizador({
         {erro && <p className="text-xs font-mono text-[#ffb4ab]">{erro}</p>}
         {!detalhe && !erro && <p className="text-xs font-mono text-[#7a7a7a]">Abrindo...</p>}
         {detalhe && <Conteudo d={detalhe} />}
+        {detalhe?.origem && (
+          <button onClick={tirarFonte} className="text-xs font-mono text-[#7a7a7a] hover:text-[#ffb4ab]">
+            tirar das fontes
+          </button>
+        )}
 
         <section>
           <h4 className="text-xs font-mono text-[#ffb000] mb-2">RELAÇÕES ({minhas.length})</h4>

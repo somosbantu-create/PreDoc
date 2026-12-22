@@ -16,6 +16,7 @@ export async function POST(req: Request) {
       metadata: { sensivel: Boolean(sensivel), adicionado_em: new Date().toISOString() },
     });
     let relacoesSugeridas = 0;
+    let indexada = true;
     try {
       const embedding = await embedText(texto, 'RETRIEVAL_DOCUMENT', { sensivel: Boolean(sensivel) });
       const r = await autoLinkDocument({
@@ -27,9 +28,10 @@ export async function POST(req: Request) {
       });
       relacoesSugeridas = r.suggestedEdges;
     } catch (e) {
+      indexada = false;
       console.error('AutoLink falhou (a nota foi salva):', e);
     }
-    return ok({ document, relacoesSugeridas });
+    return ok({ document, relacoesSugeridas, indexada });
   } catch (e) {
     return erro(e);
   }

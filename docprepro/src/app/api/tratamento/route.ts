@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     const def = SECOES_ESCRITAS.find((s) => s.id === secao);
     if (!project || !def) return erro('project e secao válida são obrigatórios', 400);
 
-    const { pessoas, locacoes, fontesCitaveis, secoes } = await contextoParaRascunho(project);
+    const { pessoas, locacoes, fontesCitaveis, secoes, projetoTxt } = await contextoParaRascunho(project, `${def.titulo}: ${def.dica}`);
     const pessoasTxt = pessoas
       .map((p) => `- ${p.titulo} (${p.papel || 'papel a definir'}; acesso: ${ROTULO_ESTADO[p.estadoAcesso]}): ${p.notas.slice(0, 400)}`)
       .join('\n');
@@ -71,6 +71,9 @@ export async function POST(req: Request) {
 Use só o que está abaixo. Não invente fatos, nomes, datas ou números. Onde faltar informação, escreva [A APURAR: o que falta].
 Quando usar uma fonte, cite assim: [Fonte N: "trecho copiado literalmente da fonte"].
 Escreva em português do Brasil, sem títulos, em no máximo 250 palavras.
+
+PROJETO:
+${projetoTxt || '(ficha do projeto ainda vazia)'}
 
 PESSOAS:
 ${pessoasTxt || '(nenhuma)'}

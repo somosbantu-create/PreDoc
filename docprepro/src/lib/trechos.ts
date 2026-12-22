@@ -3,6 +3,8 @@ import path from 'path';
 import { getProjectDir, readJsonFile, writeJsonFile } from './data-dir';
 import { listDocuments, type Document } from './documents';
 import { embedText } from './embeddings';
+import { getEmbedding } from './embeddings-store';
+import { autoLinkDocument } from './autolink';
 
 // Índice por trechos. Uma fonte longa (livro, entrevista transcrita, PDF) não cabe num vetor só:
 // cada pedaço de ~1500 caracteres ganha o seu, e a busca devolve o pedaço que responde à pergunta.
@@ -73,6 +75,16 @@ async function indexar(projeto: string) {
     }
     indice[d.id] = { marca, trechos };
     mudou = true;
+    // Fonte que entrou sem vetor (motor desligado na hora, ou ficha criada à mão no Obsidian):
+    // ganha o vetor e as relações sugeridas agora.
+    if (!(await getEmbedding(projeto, d.id))) {
+      try {
+        const embedding = await embedText(texto, 'RETRIEVAL_DOCUMENT', { sensivel });
+        await autoLinkDocument({ projectSlug: projeto, documentId: d.id, nodeType: 'SOURCE', nodeContent: d.title.slice(0, 60), embedding });
+      } catch (e) {
+        console.error(`Trechos: "${d.title}" ficou sem relações sugeridas:`, e);
+      }
+    }
     // Grava a cada fonte: se o servidor cair no meio de um livro, o que já foi feito fica.
     await writeJsonFile(arquivo(projeto), indice);
   }

@@ -164,13 +164,13 @@ export function desenharNo(
     default: {
       // Texto, link, PDF e outros arquivos: uma folha em pé, com a aba colorida do tipo.
       const folha = new THREE.Mesh(
-        new THREE.BoxGeometry(r * 1.5, r * 2, r * 0.18),
+        new THREE.BoxGeometry(r * 1.9, r * 2.5, r * 0.2),
         mat({ color: new THREE.Color('#d9d7d5'), emissive: new THREE.Color('#d9d7d5'), emissiveIntensity: destaque ? 0.5 : 0.12 })
       );
-      const aba = new THREE.Mesh(new THREE.BoxGeometry(r * 1.5, r * 0.4, r * 0.24), mat({ emissiveIntensity: 0.5 }));
-      aba.position.y = r * 0.8;
+      const aba = new THREE.Mesh(new THREE.BoxGeometry(r * 1.9, r * 0.5, r * 0.26), mat({ emissiveIntensity: 0.5 }));
+      aba.position.y = r * 1.0;
       grupo.add(folha, aba);
-      altura = r * 1.1;
+      altura = r * 1.35;
     }
   }
 

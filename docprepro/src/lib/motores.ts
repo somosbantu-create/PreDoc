@@ -164,3 +164,31 @@ export async function gerarTexto(
   });
   return { texto: resultado, motor };
 }
+
+export type EstadoMotor = { nome: string; pronto: boolean; motivo: string | null; embedding: boolean };
+
+// Diz quais motores estão de pé agora, para o painel avisar antes de a pessoa descobrir no meio do trabalho.
+export async function estadoDosMotores(): Promise<{ motores: EstadoMotor[]; buscaPronta: boolean; textoPronto: boolean }> {
+  const config = await loadConfig();
+  const motores = await Promise.all(
+    Object.entries(config.motores).map(async ([nome, m]): Promise<EstadoMotor> => {
+      const embedding = Boolean(m.modelo_embedding);
+      if (m.tipo === 'ollama') {
+        try {
+          const r = await fetch(`${m.url}/api/tags`, { signal: AbortSignal.timeout(1500) });
+          if (!r.ok) throw new Error(String(r.status));
+          const nomes = ((await r.json()).models ?? []).map((x: { name: string }) => x.name);
+          const tem = (modelo?: string) => !modelo || nomes.some((n: string) => n === modelo || n.startsWith(`${modelo}:`));
+          const falta = [m.modelo_texto, m.modelo_embedding].filter((x) => !tem(x));
+          return { nome, embedding, pronto: !falta.length, motivo: falta.length ? `falta baixar: ${falta.join(', ')}` : null };
+        } catch {
+          return { nome, embedding, pronto: false, motivo: 'o Ollama não está aberto' };
+        }
+      }
+      const temChave = Boolean(process.env[(m as { chave_env: string }).chave_env]);
+      return { nome, embedding, pronto: temChave, motivo: temChave ? null : `sem chave (${(m as { chave_env: string }).chave_env}) no .env` };
+    })
+  );
+  const pronto = (tarefa: Tarefa) => (config.tarefas[tarefa] ?? []).some((n) => motores.find((x) => x.nome === n)?.pronto);
+  return { motores, buscaPronta: pronto('embedding'), textoPronto: pronto('checador') };
+}

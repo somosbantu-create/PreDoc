@@ -78,14 +78,37 @@ export async function ensureProjectTree(slug: string): Promise<void> {
   await fs.mkdir(path.dirname(getCanvasFilePath(slug)), { recursive: true });
 }
 
+const PASSAGEIRO = ['EPERM', 'EBUSY', 'EACCES'];
+
 export async function readJsonFile<T>(filePath: string, fallback: T): Promise<T> {
-  try {
-    const raw = await fs.readFile(filePath, 'utf-8');
-    return JSON.parse(raw) as T;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return fallback;
-    throw error;
+  for (let tentativa = 0; ; tentativa++) {
+    try {
+      const raw = await fs.readFile(filePath, 'utf-8');
+      return JSON.parse(raw) as T;
+    } catch (error) {
+      const codigo = (error as NodeJS.ErrnoException).code ?? '';
+      if (codigo === 'ENOENT') return fallback;
+      // O Drive pode segurar o arquivo por um instante enquanto sincroniza.
+      if (tentativa < 6 && PASSAGEIRO.includes(codigo)) {
+        await new Promise((r) => setTimeout(r, 40 * 2 ** tentativa));
+        continue;
+      }
+      throw error;
+    }
   }
+}
+
+// Fila por arquivo: quem lê, altera e grava o mesmo JSON entra em ordem. Sem isso, duas ações
+// ao mesmo tempo (duas fontes coletadas juntas, por exemplo) perdem uma das alterações.
+const filas = new Map<string, Promise<unknown>>();
+export function comTrava<T>(chave: string, fn: () => Promise<T>): Promise<T> {
+  const vez = (filas.get(chave) ?? Promise.resolve()).then(fn, fn);
+  const fim = vez.catch(() => undefined);
+  filas.set(chave, fim);
+  void fim.then(() => {
+    if (filas.get(chave) === fim) filas.delete(chave);
+  });
+  return vez;
 }
 
 // Grava num arquivo temporário e depois renomeia: o Drive nunca sobe um arquivo pela metade.
@@ -101,7 +124,7 @@ export async function gravarArquivo(filePath: string, conteudo: string | Buffer)
       return;
     } catch (e) {
       const codigo = (e as NodeJS.ErrnoException).code ?? '';
-      if (tentativa < 8 && ['EPERM', 'EBUSY', 'EACCES'].includes(codigo)) {
+      if (tentativa < 8 && PASSAGEIRO.includes(codigo)) {
         await new Promise((r) => setTimeout(r, 40 * 2 ** tentativa));
         continue;
       }

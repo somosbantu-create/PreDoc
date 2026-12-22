@@ -1,4 +1,4 @@
-import { ensureProjectTree, getEmbeddingsFilePath, readJsonFile, writeJsonFile } from './data-dir';
+import { comTrava, ensureProjectTree, getEmbeddingsFilePath, readJsonFile, writeJsonFile } from './data-dir';
 
 export type EmbeddingsMap = Record<string, number[]>;
 
@@ -16,8 +16,19 @@ export async function setEmbedding(
   documentId: string,
   vector: number[]
 ): Promise<void> {
-  await ensureProjectTree(projectSlug);
-  const all = await getAllEmbeddings(projectSlug);
-  all[documentId] = vector;
-  await writeJsonFile(getEmbeddingsFilePath(projectSlug), all);
+  return comTrava(`embeddings:${projectSlug}`, async () => {
+    await ensureProjectTree(projectSlug);
+    const all = await getAllEmbeddings(projectSlug);
+    all[documentId] = vector;
+    await writeJsonFile(getEmbeddingsFilePath(projectSlug), all);
+  });
+}
+
+export async function removeEmbedding(projectSlug: string, documentId: string): Promise<void> {
+  return comTrava(`embeddings:${projectSlug}`, async () => {
+    const all = await getAllEmbeddings(projectSlug);
+    if (!(documentId in all)) return;
+    delete all[documentId];
+    await writeJsonFile(getEmbeddingsFilePath(projectSlug), all);
+  });
 }

@@ -59,6 +59,7 @@ export async function POST(req: Request) {
       metadata: { arquivo: nome, paginas: totalPages, sensivel, adicionado_em: new Date().toISOString() },
     });
     let relacoesSugeridas = 0;
+    let indexada = true;
     try {
       const embedding = await embedText(texto, 'RETRIEVAL_DOCUMENT', { sensivel });
       const r = await autoLinkDocument({
@@ -70,11 +71,12 @@ export async function POST(req: Request) {
       });
       relacoesSugeridas = r.suggestedEdges;
     } catch (e) {
+      indexada = false;
       console.error('AutoLink falhou (o PDF foi salvo):', e);
     }
     // Um livro leva alguns minutos para indexar por trechos: segue em segundo plano.
     void indexarPendentes(projeto).catch((e) => console.error('Trechos:', e));
-    return ok({ document: { ...document, content: undefined }, paginas: totalPages, caracteres: texto.length, relacoesSugeridas });
+    return ok({ document: { ...document, content: undefined }, paginas: totalPages, caracteres: texto.length, relacoesSugeridas, indexada });
   } catch (e) {
     return erro(e);
   }

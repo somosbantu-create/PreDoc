@@ -73,7 +73,7 @@ export default function AcervoPage() {
       // Repulsão com alcance limitado: itens sem relação não fogem para longe e cabem no enquadramento.
       const carga = fg.d3Force('charge');
       carga?.strength(-120);
-      carga?.distanceMax?.(320);
+      carga?.distanceMax?.(180);
       // Pastas cheias ganham raio maior, para os arquivos formarem uma nuvem em volta e não uma pilha.
       const filhos: Record<string, number> = {};
       for (const r of relacoes) if (r.tipo === 'na_pasta') filhos[r.destino] = (filhos[r.destino] ?? 0) + 1;

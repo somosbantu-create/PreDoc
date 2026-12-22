@@ -1,7 +1,8 @@
 import fs from 'fs/promises';
+import path from 'path';
 import { randomUUID } from 'crypto';
 import matter from 'gray-matter';
-import { ensureProjectTree, getDocumentsDir, gravarArquivo } from './data-dir';
+import { ensureProjectTree, getDocumentsDir, getProjectDir, gravarArquivo } from './data-dir';
 import { slugify } from './slugify';
 
 export type DocumentType = 'youtube' | 'web' | 'academic' | string;
@@ -63,4 +64,16 @@ export async function listDocuments(projectSlug: string): Promise<Document[]> {
 export async function getDocument(projectSlug: string, id: string): Promise<Document | null> {
   const docs = await listDocuments(projectSlug);
   return docs.find((d) => d.id === id) ?? null;
+}
+
+// Tira uma fonte do projeto. Nada é apagado de verdade: a ficha vai para .trash/ dentro da pasta
+// de dados (regra do estúdio), de onde dá para trazer de volta à mão.
+export async function removerDocumento(projectSlug: string, id: string): Promise<boolean> {
+  const dir = getDocumentsDir(projectSlug);
+  const arquivo = (await fs.readdir(dir)).find((f) => f.startsWith(`${id}--`) && f.endsWith('.md'));
+  if (!arquivo) return false;
+  const lixo = path.join(getProjectDir(projectSlug), '.trash', 'fontes');
+  await fs.mkdir(lixo, { recursive: true });
+  await fs.rename(path.join(dir, arquivo), path.join(lixo, arquivo));
+  return true;
 }

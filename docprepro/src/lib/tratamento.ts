@@ -6,7 +6,8 @@ import { listarFichas } from './fichas';
 import { listDocuments } from './documents';
 import { listarTarefas } from './tarefas';
 import { getProject } from './projects';
-import { lerFichaProjeto, MODOS_DOCUMENTAIS } from './projeto-ficha';
+import { fichaComoTexto, lerFichaProjeto, MODOS_DOCUMENTAIS } from './projeto-ficha';
+import { buscarFontes } from './busca';
 import { ROTULO_ESTADO, type Locacao, type Pessoa } from './modelo';
 
 // O tratamento é um documento vivo: as seções escritas à mão ficam em
@@ -137,13 +138,17 @@ export async function montarTratamento(projeto: string): Promise<string> {
 }
 
 // Monta o contexto de fichas que o modelo recebe para rascunhar uma seção.
-export async function contextoParaRascunho(projeto: string) {
-  const [pessoas, locacoes, fontes, { secoes }] = await Promise.all([
+// Contexto do rascunho de uma seção: a ficha do projeto e os trechos das fontes que mais têm a ver
+// com a seção (busca por trechos), não o começo das primeiras fontes.
+export async function contextoParaRascunho(projeto: string, assunto: string) {
+  const [pessoas, locacoes, { secoes }, ficha] = await Promise.all([
     listarFichas(projeto, 'pessoa') as Promise<Pessoa[]>,
     listarFichas(projeto, 'locacao') as Promise<Locacao[]>,
-    listDocuments(projeto),
     lerSecoes(projeto),
+    lerFichaProjeto(projeto),
   ]);
-  const fontesCitaveis = fontes.slice(0, 8).map((f) => ({ titulo: f.title, texto: f.content.slice(0, 1500) }));
-  return { pessoas, locacoes, fontesCitaveis, secoes };
+  const projetoTxt = fichaComoTexto(ficha);
+  const achados = await buscarFontes(projeto, `${assunto}\n${projetoTxt}`.slice(0, 1500), 6, 2).catch(() => []);
+  const fontesCitaveis = achados.map((a) => ({ titulo: a.doc.title, texto: a.trecho }));
+  return { pessoas, locacoes, fontesCitaveis, secoes, projetoTxt };
 }

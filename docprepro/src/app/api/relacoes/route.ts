@@ -1,6 +1,5 @@
 import { erro, ok } from '@/lib/api';
-import { deleteEdge, listEdges, listNodes } from '@/lib/graph';
-import { getEdgesFilePath, writeJsonFile } from '@/lib/data-dir';
+import { aprovarArestas, deleteEdge, listEdges, listNodes } from '@/lib/graph';
 
 // Relações sugeridas por assistentes (AutoLink) esperam aprovação humana, em lote.
 // Relações antigas do AutoLink, criadas antes do campo "estado", contam como sugeridas.
@@ -32,12 +31,7 @@ export async function POST(req: Request) {
     if (acao === 'rejeitar') {
       for (const id of ids) await deleteEdge(project, id);
     } else {
-      const arestas = await listEdges(project);
-      const alvo = new Set(ids);
-      await writeJsonFile(
-        getEdgesFilePath(project),
-        arestas.map((e) => (alvo.has(e.id) ? { ...e, estado: 'aprovada' } : e))
-      );
+      await aprovarArestas(project, ids);
     }
     return ok({ alteradas: ids.length });
   } catch (e) {

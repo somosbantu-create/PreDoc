@@ -61,10 +61,14 @@ export default function DocsPage() {
       const data = await res.json();
 
       if (data.success) {
+        const semBusca =
+          data.indexada === false
+            ? ' O motor de busca está desligado: a fonte foi salva e entra na busca sozinha quando ele voltar.'
+            : '';
         setStatus(
-          data.paginas
+          (data.paginas
             ? `Salvo: ${data.document.title} (${data.paginas} páginas). A busca por trechos fica pronta em instantes; livros levam alguns minutos.`
-            : `Salvo: ${data.document?.title || data.documents?.length + ' artigos'}`
+            : `Salvo: ${data.document?.title || data.documents?.length + ' artigos'}`) + semBusca
         );
         setPdf(null);
         setUrl('');

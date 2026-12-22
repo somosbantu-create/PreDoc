@@ -3,6 +3,7 @@ import {
   ensureProjectTree,
   getEdgesFilePath,
   getNodesFilePath,
+  comTrava,
   readJsonFile,
   writeJsonFile,
 } from './data-dir';
@@ -42,12 +43,14 @@ export async function createNode(
   projectSlug: string,
   node: Omit<GraphNode, 'id' | 'createdAt'>
 ): Promise<GraphNode> {
-  await ensureProjectTree(projectSlug);
-  const nodes = await listNodes(projectSlug);
-  const newNode: GraphNode = { ...node, id: randomUUID(), createdAt: new Date().toISOString() };
-  nodes.push(newNode);
-  await writeJsonFile(getNodesFilePath(projectSlug), nodes);
-  return newNode;
+  return comTrava(`grafo:${projectSlug}`, async () => {
+    await ensureProjectTree(projectSlug);
+    const nodes = await listNodes(projectSlug);
+    const newNode: GraphNode = { ...node, id: randomUUID(), createdAt: new Date().toISOString() };
+    nodes.push(newNode);
+    await writeJsonFile(getNodesFilePath(projectSlug), nodes);
+    return newNode;
+  });
 }
 
 export async function updateNode(
@@ -55,38 +58,46 @@ export async function updateNode(
   id: string,
   patch: Partial<Omit<GraphNode, 'id' | 'createdAt'>>
 ): Promise<GraphNode | null> {
-  const nodes = await listNodes(projectSlug);
-  const index = nodes.findIndex((n) => n.id === id);
-  if (index === -1) return null;
-  nodes[index] = { ...nodes[index], ...patch };
-  await writeJsonFile(getNodesFilePath(projectSlug), nodes);
-  return nodes[index];
+  return comTrava(`grafo:${projectSlug}`, async () => {
+    const nodes = await listNodes(projectSlug);
+    const index = nodes.findIndex((n) => n.id === id);
+    if (index === -1) return null;
+    nodes[index] = { ...nodes[index], ...patch };
+    await writeJsonFile(getNodesFilePath(projectSlug), nodes);
+    return nodes[index];
+  });
 }
 
 export async function deleteNode(projectSlug: string, id: string): Promise<void> {
-  const nodes = await listNodes(projectSlug);
-  await writeJsonFile(getNodesFilePath(projectSlug), nodes.filter((n) => n.id !== id));
+  return comTrava(`grafo:${projectSlug}`, async () => {
+    const nodes = await listNodes(projectSlug);
+    await writeJsonFile(getNodesFilePath(projectSlug), nodes.filter((n) => n.id !== id));
 
-  const edges = await listEdges(projectSlug);
-  const remaining = edges.filter((e) => e.source_id !== id && e.target_id !== id);
-  await writeJsonFile(getEdgesFilePath(projectSlug), remaining);
+    const edges = await listEdges(projectSlug);
+    const remaining = edges.filter((e) => e.source_id !== id && e.target_id !== id);
+    await writeJsonFile(getEdgesFilePath(projectSlug), remaining);
+  });
 }
 
 export async function createEdge(
   projectSlug: string,
   edge: Omit<GraphEdge, 'id' | 'createdAt'>
 ): Promise<GraphEdge> {
-  await ensureProjectTree(projectSlug);
-  const edges = await listEdges(projectSlug);
-  const newEdge: GraphEdge = { ...edge, id: randomUUID(), createdAt: new Date().toISOString() };
-  edges.push(newEdge);
-  await writeJsonFile(getEdgesFilePath(projectSlug), edges);
-  return newEdge;
+  return comTrava(`grafo:${projectSlug}`, async () => {
+    await ensureProjectTree(projectSlug);
+    const edges = await listEdges(projectSlug);
+    const newEdge: GraphEdge = { ...edge, id: randomUUID(), createdAt: new Date().toISOString() };
+    edges.push(newEdge);
+    await writeJsonFile(getEdgesFilePath(projectSlug), edges);
+    return newEdge;
+  });
 }
 
 export async function deleteEdge(projectSlug: string, id: string): Promise<void> {
-  const edges = await listEdges(projectSlug);
-  await writeJsonFile(getEdgesFilePath(projectSlug), edges.filter((e) => e.id !== id));
+  return comTrava(`grafo:${projectSlug}`, async () => {
+    const edges = await listEdges(projectSlug);
+    await writeJsonFile(getEdgesFilePath(projectSlug), edges.filter((e) => e.id !== id));
+  });
 }
 
 export async function getGraphData(projectSlug: string) {
@@ -99,4 +110,15 @@ export async function getGraphData(projectSlug: string) {
     nodes: nodes.map((n) => ({ ...n, name: n.content, group: groupFor(n.type) })),
     links: links.map((l) => ({ ...l, source: l.source_id, target: l.target_id })),
   };
+}
+
+export async function aprovarArestas(projectSlug: string, ids: string[]): Promise<void> {
+  return comTrava(`grafo:${projectSlug}`, async () => {
+    const alvo = new Set(ids);
+    const edges = await listEdges(projectSlug);
+    await writeJsonFile(
+      getEdgesFilePath(projectSlug),
+      edges.map((e) => (alvo.has(e.id) ? { ...e, estado: 'aprovada' as const } : e))
+    );
+  });
 }
