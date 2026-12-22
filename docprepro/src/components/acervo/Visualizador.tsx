@@ -86,7 +86,7 @@ export default function Visualizador({
 
   const minhas = relacoes.filter((r) => r.origem === item.id || r.destino === item.id);
   const nome = (id: string) => itens.find((i) => i.id === id)?.titulo ?? id;
-  const nomeRel = (t: string) => tiposRelacao.find((x) => x.id === t)?.nome ?? t;
+  const nomeRel = (t: string) => (t === 'na_pasta' ? 'na pasta' : tiposRelacao.find((x) => x.id === t)?.nome ?? t);
 
   const ligar = async () => {
     if (!alvo) return;
@@ -126,7 +126,7 @@ export default function Visualizador({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-4">
         {erro && <p className="text-xs font-mono text-[#ffb4ab]">{erro}</p>}
         {!detalhe && !erro && <p className="text-xs font-mono text-[#7a7a7a]">Abrindo...</p>}
         {detalhe && <Conteudo d={detalhe} />}
@@ -149,9 +149,11 @@ export default function Visualizador({
                       aprovar
                     </button>
                   )}
-                  <button onClick={() => desligar(r.id)} className="text-xs font-mono text-[#7a7a7a] hover:text-[#ffb4ab] shrink-0">
-                    ×
-                  </button>
+                  {!r.id.startsWith('estrutura:') && (
+                    <button onClick={() => desligar(r.id)} className="text-xs font-mono text-[#7a7a7a] hover:text-[#ffb4ab] shrink-0">
+                      ×
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -247,7 +249,7 @@ function Conteudo({ d }: { d: Detalhe }) {
     case 'pasta':
       return (
         <>
-          <pre className="text-xs font-mono text-[#b4b5b5] whitespace-pre-wrap">{d.texto}</pre>
+          <pre className="text-xs font-mono text-[#b4b5b5] whitespace-pre-wrap break-all">{d.texto}</pre>
           <Caminho d={d} />
         </>
       );

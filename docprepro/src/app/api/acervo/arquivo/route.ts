@@ -1,6 +1,9 @@
 import { createReadStream } from 'fs';
 import fs from 'fs/promises';
 import { Readable } from 'stream';
+import path from 'path';
+import { createHash } from 'crypto';
+import { getProjectDir, gravarArquivo } from '@/lib/data-dir';
 import { erro } from '@/lib/api';
 import { caminhoMidia, infoArquivo } from '@/lib/acervo';
 
@@ -14,6 +17,21 @@ export async function GET(req: Request) {
     const caminho = caminhoMidia(projeto, nome);
     const { size } = await fs.stat(caminho);
     const { mime } = infoArquivo(nome);
+    // Miniatura para o grafo: imagem pequena, guardada para não refazer a cada abertura.
+    if (sp.get('mini') && mime.startsWith('image/')) {
+      const { mtimeMs } = await fs.stat(caminho);
+      const chave = createHash('sha1').update(`${nome}:${size}:${mtimeMs}`).digest('hex');
+      const guardada = path.join(getProjectDir(projeto), 'indices', 'miniaturas', `${chave}.webp`);
+      let dados: Buffer | null = await fs.readFile(guardada).catch(() => null);
+      if (!dados) {
+        const sharp = (await import('sharp')).default;
+        dados = await sharp(caminho).rotate().resize(192, 192, { fit: 'cover' }).webp({ quality: 70 }).toBuffer();
+        await gravarArquivo(guardada, dados as Buffer).catch(() => null);
+      }
+      return new Response(new Uint8Array(dados as Buffer), {
+        headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'private, max-age=86400' },
+      });
+    }
     const range = req.headers.get('range');
     const base = { 'Content-Type': mime, 'Accept-Ranges': 'bytes' };
 

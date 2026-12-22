@@ -6,6 +6,7 @@ import TopBar from '@/components/TopBar';
 import { useActiveProject } from '@/hooks/useActiveProject';
 import Visualizador, { COR_TIPO, NOME_TIPO, type ItemLeve, type Relacao } from '@/components/acervo/Visualizador';
 import { campo } from '@/components/ui';
+import { desenharNo, TIPOS_ANCORA, type Estado } from '@/components/acervo/nos3d';
 
 const ForceGraph3D = dynamic(() => import('react-force-graph-3d'), { ssr: false });
 
@@ -37,6 +38,10 @@ export default function AcervoPage() {
   useEffect(() => {
     import('three-spritetext').then((m) => setSprite(() => m.default as never));
   }, []);
+  const [THREE, setTHREE] = useState<typeof import('three') | null>(null);
+  useEffect(() => {
+    import('three').then((m) => setTHREE(() => m));
+  }, []);
   const ajustouRef = useRef(false);
 
   useEffect(() => {
@@ -57,25 +62,35 @@ export default function AcervoPage() {
   }, [projeto, versao]);
 
   useEffect(() => {
-    // Reenquadra quando o conjunto muda; o enquadramento acontece quando o layout assenta.
+    // Quando o conjunto muda: ajusta as forças e reenquadra. O componente 3D carrega depois da página,
+    // então espera ele existir antes de configurar.
     ajustouRef.current = false;
-    const fg = fgRef.current;
-    if (fg) {
-      // Repulsão com alcance curto: itens sem relação não fogem para longe e cabem no enquadramento.
+    let enquadrar: ReturnType<typeof setTimeout>;
+    const espera = setInterval(() => {
+      const fg = fgRef.current;
+      if (!fg?.d3Force) return;
+      clearInterval(espera);
+      // Repulsão com alcance limitado: itens sem relação não fogem para longe e cabem no enquadramento.
       const carga = fg.d3Force('charge');
-      carga?.strength(-90);
-      carga?.distanceMax?.(220);
-      // Pastas com muitos arquivos precisam de raio para os arquivos não se empilharem.
-      (fg.d3Force('link') as { distance?: (d: number) => unknown } | undefined)?.distance?.(55);
+      carga?.strength(-120);
+      carga?.distanceMax?.(320);
+      // Pastas cheias ganham raio maior, para os arquivos formarem uma nuvem em volta e não uma pilha.
+      const filhos: Record<string, number> = {};
+      for (const r of relacoes) if (r.tipo === 'na_pasta') filhos[r.destino] = (filhos[r.destino] ?? 0) + 1;
+      (fg.d3Force('link') as { distance?: (f: (l: Relacao) => number) => unknown } | undefined)?.distance?.((l) =>
+        l.tipo === 'na_pasta' ? 20 + Math.sqrt(filhos[l.destino] ?? 1) * 9 : 50
+      );
       fg.d3ReheatSimulation?.();
-    }
-    // Com o layout pré-calculado (warmupTicks), dá para enquadrar logo.
-    const t = setTimeout(() => {
-      // Primeiro enquadramento, ainda com o layout se abrindo; o definitivo vem quando o motor para.
-      if (fgRef.current && !ajustouRef.current) fgRef.current.zoomToFit(0, 80);
-    }, 1200);
-    return () => clearTimeout(t);
-  }, [projeto, ocultos, busca, itens.length]);
+      // Primeiro enquadramento com o layout ainda abrindo; o definitivo vem quando o motor para.
+      enquadrar = setTimeout(() => {
+        if (fgRef.current && !ajustouRef.current) fgRef.current.zoomToFit(400, 40);
+      }, 1500);
+    }, 150);
+    return () => {
+      clearInterval(espera);
+      clearTimeout(enquadrar);
+    };
+  }, [projeto, ocultos, busca, itens.length, relacoes]);
 
   // O grafo 3D precisa do tamanho exato da área.
   useEffect(() => {
@@ -117,12 +132,35 @@ export default function AcervoPage() {
 
   const item = itens.find((i) => i.id === selecionado) ?? null;
 
+  // Com um item aberto, ele e os ligados a ele ficam acesos e o resto recua.
+  const vizinhos = useMemo(() => {
+    const v = new Set<string>();
+    if (!selecionado) return v;
+    for (const l of dados.links) {
+      if (l.origem === selecionado) v.add(l.destino);
+      if (l.destino === selecionado) v.add(l.origem);
+    }
+    return v;
+  }, [dados, selecionado]);
+  const estadoDe = useCallback(
+    (id: string): Estado => (!selecionado ? 'normal' : id === selecionado ? 'selecionado' : vizinhos.has(id) ? 'vizinho' : 'apagado'),
+    [selecionado, vizinhos]
+  );
+  const tocaNoSelecionado = (l: Relacao) => l.origem === selecionado || l.destino === selecionado;
+  // Com muitos itens, só os pontos de referência e os itens em foco mostram o nome; o resto aparece ao passar o mouse.
+  const muitos = dados.nodes.length > 45;
+
   const focar = useCallback((no: No) => {
     setSelecionado(no.id);
     if (fgRef.current && no.x !== undefined) {
-      const d = 60;
-      const r = 1 + d / (Math.hypot(no.x, no.y ?? 0, no.z ?? 0) || 1);
-      fgRef.current.cameraPosition({ x: no.x * r, y: (no.y ?? 0) * r, z: (no.z ?? 0) * r }, no, 1200);
+      // A câmera se aproxima pela direção em que já está olhando, sem atravessar o grafo.
+      // Pontos de referência (pasta, pessoa) ficam mais longe, para os vizinhos caberem na tela.
+      const d = TIPOS_ANCORA.has(no.tipo) ? 230 + Math.sqrt(no.val) * 25 : 85;
+      const cam = fgRef.current.cameraPosition();
+      const [nx, ny, nz] = [no.x, no.y ?? 0, no.z ?? 0];
+      const v = { x: cam.x - nx, y: cam.y - ny, z: cam.z - nz };
+      const n = Math.hypot(v.x, v.y, v.z) || 1;
+      fgRef.current.cameraPosition({ x: nx + (v.x / n) * d, y: ny + (v.y / n) * d, z: nz + (v.z / n) * d }, { x: nx, y: ny, z: nz }, 1000);
     }
   }, []);
 
@@ -229,29 +267,52 @@ export default function AcervoPage() {
                   height={tamanho.h}
                   graphData={dados}
                   backgroundColor="#0e0e0e"
+                  showNavInfo={false}
                   nodeLabel={(n: object) => `${NOME_TIPO[(n as No).tipo]}: ${(n as No).titulo}`}
-                  nodeColor={(n: object) => ((n as No).id === selecionado ? '#ffffff' : COR_TIPO[(n as No).tipo] ?? '#e5e2e1')}
                   nodeVal={(n: object) => (n as No).val}
-                  nodeOpacity={0.95}
-                  linkColor={(l: object) => ((l as Relacao).estado === 'sugerida' ? '#3a3a3a' : '#8a6a20')}
-                  linkWidth={(l: object) => ((l as Relacao).estado === 'sugerida' ? 0.3 : 1.2)}
-                  linkLabel={(l: object) => tiposRelacao.find((t) => t.id === (l as Relacao).tipo)?.nome ?? (l as Relacao).tipo}
+                  linkColor={(l: object) => {
+                    const r = l as Relacao;
+                    if (selecionado) return tocaNoSelecionado(r) ? '#ffb000' : '#1c1c1c';
+                    return r.tipo === 'na_pasta' ? '#2c3138' : r.estado === 'sugerida' ? '#4a4a4a' : '#b8891f';
+                  }}
+                  linkWidth={(l: object) => {
+                    const r = l as Relacao;
+                    if (selecionado && tocaNoSelecionado(r)) return 0.7;
+                    return r.tipo === 'na_pasta' ? 0.25 : r.estado === 'sugerida' ? 0.4 : 1.2;
+                  }}
+                  linkOpacity={0.7}
+                  linkDirectionalParticles={(l: object) =>
+                    (l as Relacao).tipo !== 'na_pasta' && (l as Relacao).estado === 'aprovada' ? 2 : 0
+                  }
+                  linkDirectionalParticleWidth={1.6}
+                  linkDirectionalParticleSpeed={0.006}
+                  linkDirectionalParticleColor={() => '#ffcf66'}
+                  linkLabel={(l: object) =>
+                    (l as Relacao).tipo === 'na_pasta' ? '' : tiposRelacao.find((t) => t.id === (l as Relacao).tipo)?.nome ?? (l as Relacao).tipo
+                  }
                   nodeRelSize={6}
-                  nodeThreeObjectExtend
                   nodeThreeObject={(n: object) => {
-                    if (!Sprite) return undefined as never;
+                    if (!THREE) return undefined as never;
                     const no = n as No;
-                    const t = no.titulo.length > 32 ? `${no.titulo.slice(0, 30)}…` : no.titulo;
-                    const s = new Sprite(t);
-                    Object.assign(s, { color: '#b4b5b5', textHeight: 3.2, fontFace: 'Geist, sans-serif' });
-                    (s as unknown as { position: { y: number } }).position.y = -(4 + Math.sqrt(no.val) * 3);
-                    return s as never;
+                    const estado = estadoDe(no.id);
+                    const mostrar =
+                      estado === 'selecionado' ||
+                      TIPOS_ANCORA.has(no.tipo) ||
+                      (selecionado ? estado === 'vizinho' && vizinhos.size <= 12 : !muitos);
+                    const miniatura =
+                      no.tipo === 'imagem' && projeto
+                        ? `/api/acervo/arquivo?project=${encodeURIComponent(projeto)}&nome=${encodeURIComponent(no.id.slice(6))}&mini=1`
+                        : null;
+                    return desenharNo(THREE, Sprite as never, { ...no, miniatura }, COR_TIPO[no.tipo] ?? '#e5e2e1', estado, mostrar) as never;
+                  }}
+                  onNodeHover={(n: object | null) => {
+                    if (areaRef.current) areaRef.current.style.cursor = n ? 'pointer' : 'default';
                   }}
                   warmupTicks={100}
                   cooldownTime={3000}
                   onEngineStop={() => {
                     if (!ajustouRef.current && fgRef.current) {
-                      fgRef.current.zoomToFit(800, 80);
+                      fgRef.current.zoomToFit(800, 40);
                       ajustouRef.current = true;
                     }
                   }}
