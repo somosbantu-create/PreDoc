@@ -24,6 +24,7 @@ export const COR_TIPO: Record<string, string> = {
   pdf: '#f0e68c',
   arquivo: '#8b8b8b',
   conceito: '#ffffff',
+  pasta: '#6f7b8a',
   assistente: '#5a6cff',
 };
 
@@ -39,6 +40,7 @@ export const NOME_TIPO: Record<string, string> = {
   pdf: 'PDF',
   arquivo: 'Arquivo',
   conceito: 'Conceito',
+  pasta: 'Pasta',
   assistente: 'Assistente',
 };
 
@@ -239,6 +241,13 @@ function Conteudo({ d }: { d: Detalhe }) {
             />
           )}
           <Fonte d={d} />
+        </>
+      );
+    case 'pasta':
+      return (
+        <>
+          <pre className="text-xs font-mono text-[#b4b5b5] whitespace-pre-wrap">{d.texto}</pre>
+          <Caminho d={d} />
         </>
       );
     case 'texto':

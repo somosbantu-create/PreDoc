@@ -23,6 +23,7 @@ export type TipoItem =
   | 'pdf'
   | 'arquivo'
   | 'conceito'
+  | 'pasta'
   | 'assistente';
 
 export type ItemAcervo = {
@@ -187,6 +188,28 @@ export async function montarAcervo(projeto: string) {
       itens.push({ id: n.id, tipo: 'conceito', titulo: n.content, resumo: 'conceito' });
     }
   }
+  // Cada pasta de mídia vira um nó, e cada arquivo se liga à sua pasta. Assim o grafo já nasce
+  // organizado por pasta e por episódio, antes de qualquer relação feita à mão.
+  const estrutura: RelacaoAcervo[] = [];
+  const pastas = new Set<string>();
+  const ligarNaPasta = (filho: string, pasta: string) =>
+    estrutura.push({ id: `estrutura:${filho}`, origem: filho, destino: `pasta:${pasta}`, tipo: 'na_pasta', estado: 'aprovada' });
+  for (const m of midias) {
+    let dir = path.posix.dirname(m.nome);
+    if (dir === '.') continue;
+    ligarNaPasta(`midia:${m.nome}`, dir);
+    while (dir !== '.' && !pastas.has(dir)) {
+      pastas.add(dir);
+      const pai = path.posix.dirname(dir);
+      if (pai !== '.') ligarNaPasta(`pasta:${dir}`, pai);
+      dir = pai;
+    }
+  }
+  for (const dir of pastas) {
+    const dentro = midias.filter((m) => m.nome.startsWith(`${dir}/`)).length;
+    itens.push({ id: `pasta:${dir}`, tipo: 'pasta', titulo: path.posix.basename(dir), resumo: `${dir} · ${dentro} arquivo(s)` });
+  }
+
   const existe = new Set(itens.map((i) => i.id));
   const relacoes: RelacaoAcervo[] = arestas
     .map((e) => ({
@@ -199,7 +222,7 @@ export async function montarAcervo(projeto: string) {
     }))
     .filter((r) => existe.has(r.origem) && existe.has(r.destino));
 
-  return { itens, relacoes };
+  return { itens, relacoes: [...relacoes, ...estrutura] };
 }
 
 export async function detalharItem(projeto: string, id: string) {
@@ -215,6 +238,16 @@ export async function detalharItem(projeto: string, id: string) {
       tamanho: st.size,
       caminho: caminhoMidia(projeto, nome),
     };
+  }
+  if (id.startsWith('pasta:')) {
+    const dir = id.slice(6);
+    const caminho = caminhoMidia(projeto, dir);
+    const entradas = await fs.readdir(caminho, { withFileTypes: true });
+    const linhas = entradas
+      .filter((e) => !e.name.startsWith('.') && !IGNORAR.test(e.name))
+      .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name))
+      .map((e) => `- ${e.isDirectory() ? `${e.name}/` : e.name}`);
+    return { tipo: 'pasta', titulo: dir, texto: linhas.join('\n') || '(vazia)', caminho };
   }
   if (id.startsWith('assistente:')) {
     const e = (await listarExecucoes(projeto)).find((x) => x.id === id.slice(11));

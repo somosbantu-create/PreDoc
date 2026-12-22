@@ -2,7 +2,9 @@ import { createEdge, createNode, listNodes, type GraphNode } from './graph';
 import { getAllEmbeddings, setEmbedding } from './embeddings-store';
 import { cosineSimilarity } from './similarity';
 
-const DEFAULT_THRESHOLD = Number(process.env.AUTOLINK_THRESHOLD ?? 0.78);
+// 0.45 foi medido em 22/12/2026 com o embeddinggemma: textos sobre o mesmo assunto ficam entre 0,47 e 0,77;
+// textos sem relação ficam abaixo de 0,32. O valor antigo (0,78) vinha do embedding do Gemini e não sugeria nada.
+const DEFAULT_THRESHOLD = Number(process.env.AUTOLINK_THRESHOLD ?? 0.45);
 
 export type AutoLinkResult = {
   node: GraphNode;

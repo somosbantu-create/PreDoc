@@ -16,6 +16,7 @@ import {
 } from './data-dir';
 import { slugify } from './slugify';
 import { salvarFichaProjeto, type FichaProjeto } from './projeto-ficha';
+import { criarTarefasModelo } from './tarefas';
 
 // Cada projeto da ferramenta é reconhecido pelo PROJECT.yaml na sua pasta de dados.
 // Projetos do estúdio sem esse arquivo (clipes, cursos etc.) são ignorados e nunca tocados. Não há índice central:
@@ -127,6 +128,15 @@ export async function createProject(title: string, opcoes: OpcoesProjeto = {}): 
   await ensureProjectTree(slug);
   await gravarArquivo(getProjectFilePath(slug), yaml.dump(dados));
   await semearFicha(slug, opcoes);
+
+  // O projeto já nasce com o cronograma de pré-produção. Com prazo de entrega, a pré ocupa
+  // no máximo 40% do tempo até a entrega (e nunca mais que os 60 dias do modelo).
+  let dias = 60;
+  const entrega = opcoes.prazo ? Date.parse(opcoes.prazo) : NaN;
+  if (!Number.isNaN(entrega)) dias = Math.min(60, Math.floor(((entrega - Date.now()) / 86_400_000) * 0.4));
+  await criarTarefasModelo(slug, new Date(), process.env.DOCPREPRO_RESPONSAVEL || 'Vini', dias).catch((e) =>
+    console.error('Cronograma:', e)
+  );
 
   return { id: dados.id, title: trimmed, slug, createdAt: agora, cliente: dados.cliente };
 }

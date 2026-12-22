@@ -61,15 +61,18 @@ export default function AcervoPage() {
     ajustouRef.current = false;
     const fg = fgRef.current;
     if (fg) {
-      fg.d3Force('charge')?.strength(-140);
+      // Repulsão com alcance curto: itens sem relação não fogem para longe e cabem no enquadramento.
+      const carga = fg.d3Force('charge');
+      carga?.strength(-90);
+      carga?.distanceMax?.(220);
+      // Pastas com muitos arquivos precisam de raio para os arquivos não se empilharem.
+      (fg.d3Force('link') as { distance?: (d: number) => unknown } | undefined)?.distance?.(55);
       fg.d3ReheatSimulation?.();
     }
     // Com o layout pré-calculado (warmupTicks), dá para enquadrar logo.
     const t = setTimeout(() => {
-      if (fgRef.current && !ajustouRef.current) {
-        fgRef.current.zoomToFit(600, 80);
-        ajustouRef.current = true;
-      }
+      // Primeiro enquadramento, ainda com o layout se abrindo; o definitivo vem quando o motor para.
+      if (fgRef.current && !ajustouRef.current) fgRef.current.zoomToFit(0, 80);
     }, 1200);
     return () => clearTimeout(t);
   }, [projeto, ocultos, busca, itens.length]);
@@ -108,7 +111,7 @@ export default function AcervoPage() {
       grau[l.origem] = (grau[l.origem] ?? 0) + 1;
       grau[l.destino] = (grau[l.destino] ?? 0) + 1;
     }
-    const nodes: No[] = visiveis.map((i) => ({ ...i, val: 2 + (grau[i.id] ?? 0) * 2 }));
+    const nodes: No[] = visiveis.map((i) => ({ ...i, val: Math.min(2 + (grau[i.id] ?? 0) * 2, 12) }));
     return { nodes, links };
   }, [visiveis, relacoes, soAprovadas]);
 
@@ -240,7 +243,7 @@ export default function AcervoPage() {
                     const no = n as No;
                     const t = no.titulo.length > 32 ? `${no.titulo.slice(0, 30)}…` : no.titulo;
                     const s = new Sprite(t);
-                    Object.assign(s, { color: '#b4b5b5', textHeight: 2.4, fontFace: 'Geist, sans-serif' });
+                    Object.assign(s, { color: '#b4b5b5', textHeight: 3.2, fontFace: 'Geist, sans-serif' });
                     (s as unknown as { position: { y: number } }).position.y = -(4 + Math.sqrt(no.val) * 3);
                     return s as never;
                   }}

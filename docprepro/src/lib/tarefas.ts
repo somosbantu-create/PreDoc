@@ -74,9 +74,11 @@ export const MODELO_PRE: { titulo: string; de: number; ate: number; quem: string
   { titulo: 'Revisar o projeto para edital ou parceiro', de: 52, ate: 60, quem: null },
 ];
 
-export async function criarTarefasModelo(projeto: string, inicio: Date, responsavel: string) {
+// O modelo foi pensado para 60 dias. "dias" encolhe ou estica o cronograma na mesma proporção.
+export async function criarTarefasModelo(projeto: string, inicio: Date, responsavel: string, dias = 60) {
   const criadas: TarefaProjeto[] = [];
-  const dia = (n: number) => new Date(inicio.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+  const fator = Math.max(dias, 10) / 60;
+  const dia = (n: number) => new Date(inicio.getTime() + Math.round(n * fator) * 86_400_000).toISOString().slice(0, 10);
   for (const m of MODELO_PRE) {
     criadas.push(
       await criarTarefa(projeto, {
